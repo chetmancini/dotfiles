@@ -29,7 +29,6 @@
     ignored = !git ls-files -v | grep "^[[:lower:]]"
     ignore = update-index --assume-unchanged
     unignore = update-index --no-assume-unchanged
-    w = whatchanged
     cc = "!a() {\nlocal _type _scope _attention _message\nif [ $# -eq 0 ]; then\n  echo \"Missing conventional commit type!\"\n  return 1\nfi\n_type=\"$1\"\nshift\nwhile [ $# -ne 0 ]; do\ncase $1 in\n  -s | --scope )\n    if [ -z \"$2\" ]; then\n      echo \"Missing scope!\"\n      return 1\n    fi\n    _scope=\"$2\"\n    shift 2\n    ;;\n  -a | --attention )\n    _attention=\"!\"\n    shift 1\n    ;;\n  * )\n    _message=\"${_message} $1\"\n    shift 1\n    ;;\nesac\ndone\ngit commit -m \"${_type}${_scope:+(${_scope})}${_attention}:${_message}\"\n}; a"
     build = cc build
     chore = cc chore
@@ -60,13 +59,16 @@
     side-by-side = true
     line-numbers = true
 [merge]
-    conflictstyle = diff3
-    tool = diffmerge
+    conflictstyle = zdiff3
+    tool = nvimdiff
     defaultToUpstream = true
 [mergetool]
     keepBackup = false
+[rerere]
+    enabled = true
+    autoupdate = true
 [diff]
-    tool = diffmerge
+    tool = nvimdiff
     algorithm = histogram
     colorMoved = default
 [push]
@@ -74,11 +76,15 @@
     autoSetupRemote = true
 [fetch]
     prune = true
+    pruneTags = true
 [pull]
     rebase = true
 [rebase]
     autosquash = true
     autoStash = true
+    updateRefs = true
+[commit]
+    verbose = true
 [branch]
     sort = -committerdate
 [column]
@@ -100,15 +106,11 @@
 	smudge = git-lfs smudge -- %f
 	process = git-lfs filter-process
 	required = true
-[oh-my-zsh]
-	git-commit-alias = 8df5c1b18b1393dc5046c729094f897bd3636a9b
 [credential "https://github.com"]
 	helper =
 	helper = !gh auth git-credential
 [credential "https://gist.github.com"]
 	helper =
 	helper = !gh auth git-credential
-[coderabbit]
-	machineId = cli/c236e7dd59ab4076bf99c21de2a1cbf7
 [credential]
 	helper = "!f() { if [ \"$(uname -s)\" = Darwin ]; then git credential-osxkeychain \"$@\"; fi; }; f"
