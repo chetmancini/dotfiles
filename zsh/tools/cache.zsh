@@ -16,6 +16,17 @@ _dotfiles_cached_eval() {
     return $?
   fi
 
+  # Mise shims symlink to the mise binary itself, so their realpath and mtime
+  # never change when the underlying tool upgrades. Resolve to the real binary.
+  local mise_shims="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
+  if [[ "$resolved" == "$mise_shims/"* ]] && command -v mise >/dev/null 2>&1; then
+    local mise_target
+    mise_target="$(mise which "$bin" 2>/dev/null || true)"
+    if [[ -n "$mise_target" && -f "$mise_target" ]]; then
+      resolved="$mise_target"
+    fi
+  fi
+
   local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
   local cache="${cache_dir}/${name}.zsh"
   local expected_header="# bin: ${resolved:A} | cmd: $*"

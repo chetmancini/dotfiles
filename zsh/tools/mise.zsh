@@ -10,6 +10,16 @@ if [[ ! -x "$_dotfiles_mise" ]]; then
   fi
 fi
 if [[ -n "$_dotfiles_mise" ]]; then
+  # Interactive shells activate mise directly (putting real tool install dirs on
+  # PATH). Strip inherited mise shims and stale install dirs before activation
+  # so shims never shadow direct binaries or freeze _dotfiles_cached_eval onto
+  # the mise executable itself.
+  _dotfiles_mise_data="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}"
+  path=(${path:#$_dotfiles_mise_data/shims})
+  path=(${path:#$_dotfiles_mise_data/installs/*})
+  export PATH
+  unset _dotfiles_mise_data __MISE_DIFF __MISE_SESSION __MISE_ORIG_PATH
+
   if [[ "$_dotfiles_mise" == /* && -f "$_dotfiles_mise" ]]; then
     (( $+functions[_dotfiles_cached_eval] )) || source "${${(%):-%N}:A:h}/cache.zsh"
     _dotfiles_mise_generate() {

@@ -5,7 +5,7 @@
 # Plaintext api_keys.sh is bootstrap-only; keep it empty or delete once 1P works.
 # Load order: plaintext first, then 1Password so op-backed exports can override
 # during migration. Long-term: use only the 1Password file.
-# Templates: api_keys.sh.template, api_keys_1password.sh.template (both gitignored when copied).
+# Template: api_keys_1password.sh.template (copy to gitignored api_keys_1password.sh).
 # Never commit real secret values. Set DOTFILES_DEBUG=1 to see load/op warnings (names only).
 
 if [[ -n "${DOTFILES_DEBUG:-}" ]]; then

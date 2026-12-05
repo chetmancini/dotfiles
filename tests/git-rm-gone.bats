@@ -4,7 +4,7 @@
 setup() {
     load helpers.bash
     DOTFILES_DIR="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-    TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/git-rm-gone.XXXXXX")"
+    TEST_ROOT="$(cd -P "$(mktemp -d "${TMPDIR:-/tmp}/git-rm-gone.XXXXXX")" && pwd)"
     ORIGIN="$TEST_ROOT/origin.git"
     REPO="$TEST_ROOT/repo"
 

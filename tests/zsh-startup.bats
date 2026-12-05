@@ -125,3 +125,81 @@ EOF
     [ "$status" -eq 0 ]
     [[ "$output" == *"older than 30d"* ]]
 }
+
+@test "_dotfiles_cached_eval resolves mise shims to the real tool binary" {
+    local mise_data="$HOME/.local/share/mise"
+    mkdir -p "$HOME/bin" "$mise_data/shims" "$mise_data/installs/tool/1.0" "$mise_data/installs/tool/2.0"
+
+    cat >"$mise_data/installs/tool/1.0/tool" <<'EOF'
+#!/bin/sh
+printf 'export SHIM_TOOL_VER=1.0\n'
+EOF
+    cat >"$mise_data/installs/tool/2.0/tool" <<'EOF'
+#!/bin/sh
+printf 'export SHIM_TOOL_VER=2.0\n'
+EOF
+    chmod +x "$mise_data/installs/tool/1.0/tool" "$mise_data/installs/tool/2.0/tool"
+
+    # Active version pointer that our fake mise reads
+    printf '%s\n' "$mise_data/installs/tool/1.0/tool" >"$HOME/active-tool"
+    cat >"$HOME/bin/mise" <<'EOF'
+#!/bin/sh
+if [ "$1" = "which" ] && [ "$2" = "tool" ]; then
+    cat "$HOME/active-tool"
+    exit 0
+fi
+exit 1
+EOF
+    chmod +x "$HOME/bin/mise"
+
+    # Shim points at mise itself (matching real mise behavior)
+    ln -s "$HOME/bin/mise" "$mise_data/shims/tool"
+
+    run env \
+        DOTFILES_DIR="$DOTFILES_DIR" \
+        HOME="$HOME" \
+        MISE_DATA_DIR="$mise_data" \
+        PATH="$mise_data/shims:$HOME/bin:/usr/bin:/bin" \
+        zsh -dfc '
+        source "$DOTFILES_DIR/zsh/tools/cache.zsh"
+        tool() { "$(cat "$HOME/active-tool")"; }
+        _dotfiles_cached_eval tool tool tool
+        [[ "$SHIM_TOOL_VER" == "1.0" ]] || exit 1
+        head -n 1 "$HOME/.cache/zsh/tool.zsh" | grep -q "installs/tool/1.0/tool" || exit 2
+
+        # Upgrading tool under mise must invalidate the cache even though the shim did not change
+        printf "%s\n" "$MISE_DATA_DIR/installs/tool/2.0/tool" >"$HOME/active-tool"
+        unset SHIM_TOOL_VER
+        _dotfiles_cached_eval tool tool tool
+        [[ "$SHIM_TOOL_VER" == "2.0" ]] || exit 3
+        head -n 1 "$HOME/.cache/zsh/tool.zsh" | grep -q "installs/tool/2.0/tool" || exit 4
+    '
+    [ "$status" -eq 0 ]
+}
+
+@test "zsh/tools/mise.zsh strips inherited mise shims and stale installs before activation" {
+    local mise_data="$HOME/.local/share/mise"
+    mkdir -p "$HOME/.local/bin" "$mise_data/shims" "$mise_data/installs/bat/old"
+    cat >"$HOME/.local/bin/mise" <<'EOF'
+#!/bin/sh
+if [ "$1" = "activate" ]; then
+    printf 'export ACTIVATED_PATH="$PATH"\n'
+fi
+EOF
+    chmod +x "$HOME/.local/bin/mise"
+
+    run env \
+        DOTFILES_DIR="$DOTFILES_DIR" \
+        HOME="$HOME" \
+        MISE_DATA_DIR="$mise_data" \
+        __MISE_DIFF="stale" \
+        PATH="$mise_data/shims:$mise_data/installs/bat/old:/usr/bin:/bin" \
+        zsh -dfc '
+        source "$DOTFILES_DIR/zsh/path.zsh"
+        source "$DOTFILES_DIR/zsh/tools/mise.zsh"
+        [[ ":$PATH:" != *":$MISE_DATA_DIR/shims:"* ]] || exit 1
+        [[ ":$PATH:" != *":$MISE_DATA_DIR/installs/bat/old:"* ]] || exit 2
+        [[ -z "${__MISE_DIFF:-}" ]] || exit 3
+    '
+    [ "$status" -eq 0 ]
+}

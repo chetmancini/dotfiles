@@ -13,7 +13,7 @@ This is a personal dotfiles repository for macOS/Linux environment configuration
 1. `.zshrc` is a thin orchestrator that resolves `DOTFILES_DIR` and sources modules from `zsh/`
 2. Modules cover options, PATH, platform, theme, aliases, git helpers, functions, secrets, tools (mise/fzf/zoxide/direnv/atuin/completions/workbench), fun extras, optional `zsh/local.zsh`, then plugins last
 3. Platform modules source `mac_specific.sh` or `linux_specific.sh`
-4. Secrets (`zsh/secrets.zsh`): optional plaintext `api_keys.sh`, then preferred `api_keys_1password.sh` (both gitignored; templates tracked)
+4. Secrets (`zsh/secrets.zsh`): optional local plaintext `api_keys.sh`, then preferred `api_keys_1password.sh` (both gitignored; `api_keys_1password.sh.template` tracked)
 5. Tools include fzf, zoxide, mise, direnv, atuin (Ctrl-R); plugins (autosuggestions, history-substring-search, syntax-highlighting) load last from Homebrew
 
 ### Homebrew Package Management
@@ -113,7 +113,7 @@ This repository includes configurations for:
 - `yazi/` - File browser configuration
 - `ghostty/` - Ghostty terminal configuration
 - `atuin/` - Atuin history-search config
-- `api_keys_1password.sh.template` / `api_keys.sh.template` - Secrets stubs (prefer 1Password path)
+- `api_keys_1password.sh.template` - 1Password secrets template (copy to gitignored `api_keys_1password.sh`)
 - `api_keys*.sh` - Live secrets (gitignored; never commit)
 - `plans/` - Modernization plans and status
 

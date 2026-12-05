@@ -168,7 +168,7 @@ Rust and require a native compiler toolchain (Xcode Command Line Tools on macOS,
 ### Secrets (1Password preferred)
 - **Preferred:** copy `api_keys_1password.sh.template` → `api_keys_1password.sh` (gitignored) and set `op://` item refs. Shells load the cache only; run `refresh-secrets` when you want the 1Password prompt
 - Install 1Password CLI (`1password-cli` cask), enable app **Settings → Developer → Integrate with 1Password CLI**, unlock the app, check `op whoami`
-- **Bootstrap only:** `api_keys.sh` from `api_keys.sh.template` for machines without 1Password
+- **Bootstrap only:** optional local `api_keys.sh` (gitignored) for machines without 1Password
 - Shell loads plaintext first, then 1Password (so 1P can override during migration) — see `zsh/secrets.zsh`
 - Never commit real keys; never put secrets in tracked templates
 
@@ -219,8 +219,7 @@ See [`docs/package-managers.md`](docs/package-managers.md) before choosing an in
 ├── mcp.json.example    # MCP servers example (copy to mcp.json, gitignored)
 ├── plans/              # Implementation plans
 ├── docs/               # Extended documentation
-├── api_keys_1password.sh.template  # Preferred secrets template
-├── api_keys.sh.template            # Bootstrap plaintext template
+├── api_keys_1password.sh.template  # 1Password secrets template
 └── api_keys*.sh                    # Live secrets (gitignored)
 ```
 
