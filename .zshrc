@@ -12,6 +12,7 @@ _zsh_modules=(
   git
   functions
   secrets
+  tools/cache
   tools/mise
   tools/fzf
   tools/zoxide

@@ -4,10 +4,30 @@
 # Equivalent to: eval "$(~/.local/bin/mise activate zsh)"
 _dotfiles_mise="${HOME}/.local/bin/mise"
 if [[ ! -x "$_dotfiles_mise" ]]; then
-  _dotfiles_mise="$(command -v mise 2>/dev/null || true)"
+  _dotfiles_mise="${${:-mise}:c}"
+  if [[ "$_dotfiles_mise" != /* || ! -x "$_dotfiles_mise" ]]; then
+    _dotfiles_mise="$(command -v mise 2>/dev/null || true)"
+  fi
 fi
 if [[ -n "$_dotfiles_mise" ]]; then
-  eval "$("$_dotfiles_mise" activate zsh)"
+  if [[ "$_dotfiles_mise" == /* && -f "$_dotfiles_mise" ]]; then
+    (( $+functions[_dotfiles_cached_eval] )) || source "${${(%):-%N}:A:h}/cache.zsh"
+    _dotfiles_mise_generate() {
+      local raw line
+      raw="$(env -u MISE_SHELL -u __MISE_DIFF -u __MISE_SESSION -u __MISE_ORIG_PATH PATH="${HOME}/.local/bin:/usr/bin:/bin" "$_dotfiles_mise" activate zsh)" || return $?
+      # Drop snapshot PATH/__MISE_ORIG_PATH lines tied to the generation env;
+      # mise's own __MISE_ORIG_PATH guard and _mise_hook --force populate them
+      # dynamically from each shell's real PATH.
+      for line in "${(@f)raw}"; do
+        [[ "$line" == "export __MISE_ORIG_PATH='"* || "$line" == "export PATH='"* ]] && continue
+        print -r -- "$line"
+      done
+    }
+    _dotfiles_cached_eval mise "$_dotfiles_mise" _dotfiles_mise_generate
+    unfunction _dotfiles_mise_generate
+  else
+    eval "$("$_dotfiles_mise" activate zsh)"
+  fi
 
   # Mise rebuilds PATH and can drop pnpm's home and global bin directories.
   # Register these after activate so they run after mise's own hooks.

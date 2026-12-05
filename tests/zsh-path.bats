@@ -5,7 +5,7 @@ setup() {
     load helpers.bash
     setup_temp_home
     # Do not inherit the developer's pnpm or XDG location into the fixture.
-    unset PNPM_HOME XDG_DATA_HOME
+    unset PNPM_HOME XDG_DATA_HOME XDG_CACHE_HOME
 }
 
 teardown() {
@@ -74,4 +74,30 @@ EOF
 @test ".zshrc does not append mise activate (lives in zsh/tools/mise.zsh)" {
     run grep -n 'mise activate' "$DOTFILES_DIR/.zshrc"
     [ "$status" -ne 0 ]
+}
+
+@test "PATH puts personal bin and Homebrew ahead of /usr/local/bin" {
+    local fake_brew="$HOME/fake-homebrew"
+    local fake_usr_local="$HOME/fake-usr-local"
+    mkdir -p "$fake_brew/bin" "$fake_usr_local/bin" "$HOME/bin"
+    run env \
+        DOTFILES_DIR="$DOTFILES_DIR" \
+        HOME="$HOME" \
+        HOMEBREW_PREFIX="$fake_brew" \
+        PATH="/usr/bin:/bin" \
+        zsh -dfc '
+        source "$DOTFILES_DIR/zsh/path.zsh"
+        # Verify ordering via array index lookup (1-based; 0 = missing)
+        local idx_home=${path[(Ie)$HOME/bin]}
+        local idx_personal=${path[(Ie)$DOTFILES_DIR/bin]}
+        local idx_brew=${path[(Ie)$HOMEBREW_PREFIX/bin]}
+        local idx_usr_local=${path[(Ie)/usr/local/bin]}
+        (( idx_home > 0 && idx_personal > 0 && idx_brew > 0 )) || exit 1
+        (( idx_home < idx_personal )) || exit 2
+        (( idx_personal < idx_brew )) || exit 3
+        if [[ -d /usr/local/bin ]]; then
+            (( idx_usr_local > 0 && idx_brew < idx_usr_local )) || exit 4
+        fi
+    '
+    [ "$status" -eq 0 ]
 }

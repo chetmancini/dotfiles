@@ -8,5 +8,6 @@
 # Load after options.zsh history binds so atuin wins on ^R; load before
 # plugins.zsh so syntax-highlighting remains last.
 if command -v atuin &>/dev/null; then
-  eval "$(atuin init zsh --disable-up-arrow)"
+  (( $+functions[_dotfiles_cached_eval] )) || source "${${(%):-%N}:A:h}/cache.zsh"
+  _dotfiles_cached_eval atuin atuin atuin init zsh --disable-up-arrow
 fi

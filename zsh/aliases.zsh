@@ -38,16 +38,16 @@ command -v xtitle >/dev/null 2>&1 && alias make='xtitle Making $(basename $PWD) 
 
 
 
-# PostgreSQL aliases - auto-detect installed major version
-_pg_version=""
+# PostgreSQL aliases - auto-detect installed major version (in-process glob, no forks)
+_pg_matches=()
 if [[ -n "${HOMEBREW_PREFIX:-}" ]]; then
-_pg_version=$(command ls "$HOMEBREW_PREFIX/opt/" 2>/dev/null | grep -E '^postgresql@[0-9]+$' | sort -V | tail -1)
+  _pg_matches=("$HOMEBREW_PREFIX"/opt/postgresql@<->(NnOn[1]:t))
 fi
-if [[ -n "$_pg_version" ]]; then
-  alias start_postgres="brew services start $_pg_version"
-  alias stop_postgres="brew services stop $_pg_version"
+if [[ -n "${_pg_matches[1]:-}" ]]; then
+  alias start_postgres="brew services start ${_pg_matches[1]}"
+  alias stop_postgres="brew services stop ${_pg_matches[1]}"
 fi
-unset _pg_version
+unset _pg_matches
 
 alias brewski='brew update && brew upgrade && brew cleanup; brew doctor'
 

@@ -1,6 +1,7 @@
 if command -v fzf &> /dev/null; then
   if [[ -t 0 ]] && [[ -t 1 ]]; then
-    eval "$(fzf --zsh)"
+    (( $+functions[_dotfiles_cached_eval] )) || source "${${(%):-%N}:A:h}/cache.zsh"
+    _dotfiles_cached_eval fzf fzf fzf --zsh
   fi
 
   # Use fd for fzf's file/dir walking: faster and respects .gitignore.
@@ -24,7 +25,7 @@ if command -v fzf &> /dev/null; then
   # Fuzzy kill process
   fkill() {
     local pid
-    pid=$(ps aux | sed 1d | fzf --multi --preview 'echo {}' | awk '{print $2}')
+    pid=$(command ps aux | sed 1d | fzf --multi --preview 'echo {}' | awk '{print $2}')
     [ -n "$pid" ] && echo "$pid" | xargs kill -${1:-9}
   }
 

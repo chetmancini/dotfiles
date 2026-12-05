@@ -19,7 +19,7 @@ TOML_FILES := $(shell find . -path './.git' -prune -o -path './yazi/flavors' -pr
 ZSH_FILES := .zshrc chetmancini.zsh-theme linux_specific.sh mac_specific.sh \
 	zsh/options.zsh zsh/path.zsh zsh/path.extra.zsh zsh/platform.zsh zsh/theme.zsh zsh/aliases.zsh \
 	zsh/git.zsh zsh/functions.zsh zsh/secrets.zsh zsh/plugins.zsh zsh/fun.zsh \
-	zsh/tools/fzf.zsh zsh/tools/zoxide.zsh zsh/tools/mise.zsh \
+	zsh/tools/cache.zsh zsh/tools/fzf.zsh zsh/tools/zoxide.zsh zsh/tools/mise.zsh \
 	zsh/tools/direnv.zsh zsh/tools/atuin.zsh zsh/tools/completions.zsh \
 	zsh/tools/workbench.zsh zsh/local.zsh.example
 

@@ -52,12 +52,13 @@ path_add() {
     done
 }
 
-# Core paths (later entries have higher priority — prepended first = lower priority)
+# Core paths (later entries have higher priority — prepended first = lower priority).
+# Keep /usr/local behind Homebrew and personal bins so stray /usr/local installs
+# on Apple Silicon cannot shadow Homebrew or ~/dotfiles/bin scripts.
 path_add \
-    "$BREW_PATH" \
-    "$PERSONAL_BIN" \
     "$USR_LOCAL_SBIN" \
     "$USR_LOCAL_HOME" \
+    "$BREW_PATH" \
     "$NPM_GLOBAL_BIN" \
     "$UV_PATH" \
     "$PNPM_HOME" \
@@ -65,6 +66,7 @@ path_add \
     "$BUN_INSTALL/bin" \
     "${JAVA_HOME:+$JAVA_HOME/bin}" \
     "$GROK_PATH" \
+    "$PERSONAL_BIN" \
     "$HOME/bin"
 
 export PATH
