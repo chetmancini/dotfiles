@@ -1,3 +1,5 @@
+vim.loader.enable()
+
 -- Leaders (must be set before plugins load)
 vim.g.mapleader = " "
 vim.g.maplocalleader = "\\"
@@ -93,7 +95,7 @@ vim.pack.add({
   "https://github.com/folke/lazydev.nvim",
 
   -- Completion
-  "https://github.com/Saghen/blink.cmp",
+  { src = "https://github.com/Saghen/blink.cmp", version = vim.version.range("1.x") },
   "https://github.com/rafamadriz/friendly-snippets",
   "https://github.com/fang2hou/blink-copilot",
 

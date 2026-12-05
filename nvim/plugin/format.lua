@@ -1,21 +1,23 @@
+local web_formatters = { "oxfmt", "prettierd", "prettier", stop_after_first = true }
+
 require("conform").setup({
   formatters_by_ft = {
     lua = { "stylua" },
     python = { "ruff_format" },
-    javascript = { "prettierd", "prettier", stop_after_first = true },
-    typescript = { "prettierd", "prettier", stop_after_first = true },
-    javascriptreact = { "prettierd", "prettier", stop_after_first = true },
-    typescriptreact = { "prettierd", "prettier", stop_after_first = true },
-    json = { "prettierd", "prettier", stop_after_first = true },
-    html = { "prettierd", "prettier", stop_after_first = true },
-    css = { "prettierd", "prettier", stop_after_first = true },
-    markdown = { "prettierd", "prettier", stop_after_first = true },
-    yaml = { "prettierd", "prettier", stop_after_first = true },
+    javascript = web_formatters,
+    typescript = web_formatters,
+    javascriptreact = web_formatters,
+    typescriptreact = web_formatters,
+    json = web_formatters,
+    html = web_formatters,
+    css = web_formatters,
+    markdown = web_formatters,
+    yaml = web_formatters,
     rust = { "rustfmt" },
   },
   format_on_save = {
     timeout_ms = 3000,
-    lsp_fallback = true,
+    lsp_format = "fallback",
   },
 })
 
@@ -35,5 +37,5 @@ vim.api.nvim_create_autocmd({ "BufWritePost", "BufReadPost", "InsertLeave" }, {
 })
 
 vim.keymap.set({ "n", "v" }, "<leader>cf", function()
-  require("conform").format({ lsp_fallback = true })
+  require("conform").format({ lsp_format = "fallback" })
 end, { desc = "Format" })
