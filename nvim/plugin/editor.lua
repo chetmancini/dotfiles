@@ -1,6 +1,15 @@
 require("mini.ai").setup()
 require("mini.pairs").setup()
-require("mini.surround").setup()
+require("mini.surround").setup({
+  mappings = {
+    add = "gsa",
+    delete = "gsd",
+    find = "gsf",
+    find_left = "gsF",
+    highlight = "gsh",
+    replace = "gsr",
+  },
+})
 require("mini.icons").setup()
 MiniIcons.mock_nvim_web_devicons()
 

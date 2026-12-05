@@ -1,0 +1,6 @@
+#:schema https://yazi-rs.github.io/schemas/keymap.json
+
+[[mgr.prepend_keymap]]
+on   = "<C-p>"
+run  = "shell 'qlmanage -p %s'"
+desc = "QuickLook preview"

@@ -53,6 +53,7 @@ require("which-key").setup({
     { "<leader>x", group = "diagnostics" },
     { "<leader>w", group = "windows" },
     { "<leader><tab>", group = "tabs" },
+    { "gs", group = "surround", mode = { "n", "x" } },
   },
 })
 
