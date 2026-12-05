@@ -82,6 +82,27 @@ install_profile() {
     cmp "$TEST_ROOT/expected-npmrc" "$HOME/.npmrc"
 }
 
+@test "removed root npm config links migrate without switching global stores" {
+    platform Darwin
+    ln -s "$DOTFILES_DIR" "$HOME/dotfiles"
+    ln -s dotfiles/.npmrc "$HOME/.npmrc"
+    [ ! -e "$HOME/.npmrc" ]
+    install_profile --profile development --plan
+    [ -L "$HOME/.npmrc" ]
+    install_profile --profile development
+    [ -f "$HOME/.npmrc" ]
+    [ ! -L "$HOME/.npmrc" ]
+    sed '/^prefix=/d' "$DOTFILES_DIR/npm/npmrc" >"$TEST_ROOT/expected-npmrc"
+    cmp "$TEST_ROOT/expected-npmrc" "$HOME/.npmrc"
+}
+
+@test "install preserves an unrelated dangling npm config link" {
+    platform Darwin
+    ln -s "$TEST_ROOT/.npmrc" "$HOME/.npmrc"
+    install_profile --profile development
+    [ "$(readlink "$HOME/.npmrc")" = "$TEST_ROOT/.npmrc" ]
+}
+
 @test "Linux defaults preserve Omarchy Bash and terminal configuration" {
     platform Linux
     mkdir -p "$HOME/.config/ghostty"

@@ -2,5 +2,5 @@
 # write private registry credentials there. Keep credentials out of this file.
 # Keep this out of project roots: npm rejects global prefix settings there.
 min-release-age=1
-allow-scripts=@google/genai,bufferutil,protobufjs,esbuild,@anthropic/claude-code
+allow-scripts=@anthropic/claude-code,@google/genai,bufferutil,dev-browser,esbuild,fsevents,protobufjs,workerd
 prefix=${HOME}/.npm-global

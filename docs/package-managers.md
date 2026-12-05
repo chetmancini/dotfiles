@@ -25,14 +25,16 @@ configs when needed. Auto-updates never rewrite project configuration.
 A vendor updater must not overwrite Mise's versioned installation. Keep a tool
 vendor-owned until its updater is disabled or delegates to Mise correctly.
 
+`uv/uv.toml` sets a three-day minimum age for package uploads during resolution.
 
 `npm/npmrc` contains public defaults only. The installer copies it to `~/.npmrc`
-on first install and preserves existing local configuration. Older links into
-the checkout are converted to regular files while preserving their contents.
-Private registry settings and login tokens belong in the local `~/.npmrc` and
-must never be added to the public template.
+on first install and preserves existing local configuration. It converts links
+to the template into regular files with the same contents. To repair a dangling
+link to the retired root `.npmrc`, it copies the template settings and keeps
+npm's default global prefix so existing global installs stay accessible to npm.
+Private registry settings and login tokens belong in the local `~/.npmrc`.
 
-The machine-wide npm prefix is `~/.npm-global`; its bin directory is added to
+New installs use `~/.npm-global` as the npm prefix and add its bin directory to
 PATH. The pnpm global bin comes from `pnpm bin --global` and is expected at
 `~/Library/pnpm/bin` on a standard macOS setup.
 

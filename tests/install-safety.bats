@@ -22,6 +22,8 @@ teardown() {
     [ -L "$TEST_HOME/.config/nvim" ]
     [ -L "$TEST_HOME/.zshrc" ]
     [ -L "$TEST_HOME/.vimrc" ]
+    [ "$TEST_HOME/.vim" -ef "$DOTFILES_DIR/vim" ]
+    [ -f "$TEST_HOME/.vim/plugin/dwm.vim" ]
 }
 
 @test "closed confirmation input refuses to begin" {

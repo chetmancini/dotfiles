@@ -495,17 +495,37 @@ install_home_symlinks() {
     # npm login and registry tools write credentials to ~/.npmrc. Keep it local
     # so those writes never follow a symlink into this public checkout.
     local npmrc="$HOME/.npmrc"
-    if [ ! -e "$npmrc" ] && [ ! -L "$npmrc" ] ||
-        { [ -L "$npmrc" ] && [ "$npmrc" -ef "$DOTFILES_DIR/npm/npmrc" ]; }; then
+    local npmrc_source="" keep_default_prefix=false
+    if [ -L "$npmrc" ]; then
+        if [ "$npmrc" -ef "$DOTFILES_DIR/npm/npmrc" ]; then
+            npmrc_source="$npmrc"
+        elif [ ! -e "$npmrc" ]; then
+            local npmrc_link
+            npmrc_link=$(readlink "$npmrc")
+            case "$npmrc_link" in
+                /*) ;;
+                *) npmrc_link="$HOME/$npmrc_link" ;;
+            esac
+            if [ "${npmrc_link##*/}" = .npmrc ] && [ "${npmrc_link%/*}/" -ef "$DOTFILES_DIR" ]; then
+                npmrc_source="$DOTFILES_DIR/npm/npmrc"
+                # The old root config used npm's default global store.
+                keep_default_prefix=true
+            fi
+        fi
+    elif [ ! -e "$npmrc" ]; then
+        npmrc_source="$DOTFILES_DIR/npm/npmrc"
+    fi
+
+    if [ -n "$npmrc_source" ]; then
         if [ "$PLAN_MODE" = true ]; then
-            print_plan "Would create local npm config $npmrc (preserving existing linked contents)"
+            print_plan "Would create local npm config $npmrc"
         else
             local npmrc_temp
             npmrc_temp=$(mktemp "$HOME/.npmrc.XXXXXX")
-            if [ -f "$npmrc" ]; then
-                cp "$npmrc" "$npmrc_temp"
+            if [ "$keep_default_prefix" = true ]; then
+                sed '/^prefix=/d' "$npmrc_source" >"$npmrc_temp"
             else
-                cp "$DOTFILES_DIR/npm/npmrc" "$npmrc_temp"
+                cp "$npmrc_source" "$npmrc_temp"
             fi
             chmod 600 "$npmrc_temp"
             mv -f "$npmrc_temp" "$npmrc"

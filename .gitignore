@@ -20,6 +20,9 @@ api_keys_1password.sh
 zsh/local.zsh
 # live MCP config (sanitized example is mcp.json.example)
 mcp.json
+# machine-local installer and extension state
+/uv/uv-receipt.json
+/github-copilot/versions.json
 # legacy clone path; no longer installed by install.sh
 /.oh-my-zsh
 oh-my-zsh
