@@ -321,7 +321,7 @@ install_packages() {
         return
     fi
     if ! command -v pacman >/dev/null 2>&1; then
-        print_warning "Automatic Linux packages support Arch/Omarchy only; install tools with your distro package manager."
+        print_warning "Automatic native package installation supports Arch/Omarchy. Use your distro package manager for native packages."
         return
     fi
     local packages=() package layer
@@ -344,16 +344,23 @@ install_packages() {
 
 # Run after linking config, so new machines install the declared global tools.
 install_mise_tools() {
-    if [ "$SKIP_PACKAGES" = true ] || [ "$SKIP_BREW" = true ] ||
-        [ "$DOTFILES_PROFILE" = minimal ] || [ "$DOTFILES_PLATFORM" != macos ]; then
+    if [ "$SKIP_PACKAGES" = true ] || [ "$SKIP_BREW" = true ]; then
         return 0
     fi
-    if ! ask_yes_no "Install global developer tools with mise?"; then
+    if ! ask_yes_no "Install CLI tools with mise for $DOTFILES_PROFILE?"; then
         return 0
+    fi
+    local install_args=(install)
+    if [ "$DOTFILES_PROFILE" = minimal ]; then
+        if [ "$DOTFILES_PLATFORM" = macos ] && [ "$(uname -m)" = x86_64 ]; then
+            install_args+=(gh rust cargo:git-delta)
+        else
+            install_args+=(gh delta)
+        fi
     fi
     if [ "$PLAN_MODE" = true ]; then
         print_plan "Would install mise with its official installer if missing"
-        print_plan "Would run: mise install (global config: $HOME/.config/mise/config.toml)"
+        print_plan "Would run: mise ${install_args[*]} (global config: $HOME/.config/mise/config.toml)"
         return 0
     fi
 
@@ -377,7 +384,7 @@ install_mise_tools() {
     fi
 
     # Avoid inheriting a project's config when the wizard runs inside a checkout.
-    (cd "$HOME" && "$mise_bin" install)
+    (cd "$HOME" && "$mise_bin" "${install_args[@]}")
 }
 
 install_homebrew() {

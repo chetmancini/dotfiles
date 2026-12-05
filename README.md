@@ -26,15 +26,16 @@ Profiles are cumulative, and independent of interactive (`--yes`) or preview
 
 | Profile | Configuration | Packages |
 |---------|---------------|----------|
-| `minimal` | Git, zsh, tmux; Bash on macOS | Shell, Git/gh/delta, tmux, Python for doctor |
-| `development` | Minimal + Neovim, Yazi, Atuin, mise, uv, npm, Herdr | Development CLI tools; no desktop casks |
+| `minimal` | Git, zsh, tmux, mise; Bash on macOS | Shell, Git, tmux, Python for doctor; gh and delta via mise |
+| `development` | Minimal + Neovim, Yazi, Atuin, uv, npm, Herdr | Development CLI tools; no desktop casks |
 | `desktop` | Development + Ghostty | Adds desktop packages/fonts |
 
-On first install, macOS defaults to `desktop` and uses Homebrew. Linux defaults to `development`;
-Arch/Omarchy uses the cumulative `packages/arch.*` lists with `pacman -S --needed`.
-Other Linux distributions can install configurations but must provide packages
-with their own package manager. The Arch list is a curated native subset of the
-Mac Brewfile; vendor tools such as Herdr are installed separately when available.
+On first install, macOS defaults to `desktop` and uses Homebrew for native packages.
+Linux defaults to `development`. Arch/Omarchy uses the cumulative `packages/arch.*`
+lists with `pacman -S --needed`. Other Linux distributions must supply native
+packages through their package manager. The installer uses the same mise config
+across platforms. It installs gh and delta for `minimal` and all declared mise
+tools for `development` and `desktop`.
 
 ```bash
 # Omarchy: inspect exactly which existing configs would be replaced first
@@ -125,15 +126,22 @@ brew-sync
 
 ### Core categories
 
-- **CLI Tools**: eza, bat, fzf, zoxide, atuin, direnv, jq, htop, yazi, shellcheck, shfmt
-- **Development**: neovim, gh, git-delta, awscli
-- **Kubernetes**: kubectl, kubectx, k9s, helm
-- **Languages/tools**: Mise (Node/Python, Bun, uv, pnpm and standalone developer CLIs); Homebrew OpenJDK
+- **CLI Tools**: git, zsh, tmux, htop, btop, curl, wget
+- **Development**: neovim, awscli, git-lfs, OpenJDK
 - **Databases**: postgresql, redis, sqlite
 - **Apps**: Ghostty, 1Password CLI
 - **Fonts**: Monaspace, Hack (+ Nerd Font variants)
 
 Optional includes AI apps (Claude, Cursor, Zed, …), messaging, Adobe, MacTeX, etc.
+
+## Mise tools
+
+On macOS and Linux, `mise/config.toml` manages runtimes, build tools, and standalone
+CLIs. Everyday tools include eza, dust, procs, sd, tokei, delta, atuin, direnv,
+and yazi. Mise checks for tool updates every 24 hours and selects releases at
+least three days old. Eza, Tokei, and Delta on Intel Macs build with mise-managed
+Rust and require a native compiler toolchain (Xcode Command Line Tools on macOS,
+`base-devel` on Arch).
 
 ## Key Features
 

@@ -3,6 +3,12 @@
 # Minimal bashrc (zsh is primary shell)
 ##############################
 
+_dotfiles_mise_shims="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
+if [ -d "$_dotfiles_mise_shims" ] && [[ ":$PATH:" != *":$_dotfiles_mise_shims:"* ]]; then
+    export PATH="$_dotfiles_mise_shims:$PATH"
+fi
+unset _dotfiles_mise_shims
+
 export EDITOR="vi"
 command -v nvim >/dev/null 2>&1 && export EDITOR="nvim"
 

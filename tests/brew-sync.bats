@@ -45,10 +45,10 @@ EOF
 
     run env HOME="$TMP_SYNC_ROOT/home" \
         BREWFILE="$TMP_BREWFILE" BREWFILE_OPTIONAL="$TMP_SYNC_ROOT/missing" \
-        EXTRA_FORMULA=eza PATH="$TMP_SYNC_ROOT/bin:$PATH" \
+        EXTRA_FORMULA=wget PATH="$TMP_SYNC_ROOT/bin:$PATH" \
         "$DOTFILES_DIR/bin/brew-sync" --add
     [ "$status" -eq 0 ]
-    grep -qx 'brew "eza"' "$TMP_BREWFILE"
+    grep -qx 'brew "wget"' "$TMP_BREWFILE"
     [ "$(wc -l <"$TMP_BREWFILE" | tr -d ' ')" = 2 ]
 }
 
@@ -194,11 +194,11 @@ EOF
     cat >"$TMP_SYNC_ROOT/brew" <<'BREW'
 #!/usr/bin/env bash
 if [ "$1" = list ] && [ "$2" = --formula ]; then
-    printf '%s\n' git bat
+    printf '%s\n' git git-delta
 fi
 BREW
-    printf '#!/bin/sh\nexit 0\n' >"$TMP_SYNC_ROOT/bat"
-    chmod +x "$TMP_SYNC_ROOT/brew" "$TMP_SYNC_ROOT/bat"
+    printf '#!/bin/sh\nexit 0\n' >"$TMP_SYNC_ROOT/delta"
+    chmod +x "$TMP_SYNC_ROOT/brew" "$TMP_SYNC_ROOT/delta"
 
     run env HOME="$TMP_SYNC_ROOT" BREWFILE="$TMP_BREWFILE" \
         BREWFILE_OPTIONAL="$TMP_OPTIONAL" PATH="$TMP_SYNC_ROOT:/usr/bin:/bin" \
@@ -206,7 +206,7 @@ BREW
 
     [ "$status" -eq 0 ]
     [ "$(cat "$TMP_BREWFILE")" = 'brew "git"' ]
-    [[ "$output" == *"bat: mise via bat"* ]]
+    [[ "$output" == *"git-delta: mise via delta"* ]]
 }
 
 write_brew_stub() {

@@ -17,7 +17,6 @@ brew "cmake"                    # Cross-platform make
 brew "cmatrix"                  # Matrix screensaver (opt-in: DOTFILES_CMATRIX_SCREENSAVER=1)
 brew "ffmpeg"                   # Media processing
 brew "imagemagick"              # Image tools
-brew "rust"                     # Systems programming language
 
 #==============================================================================
 # Optional development

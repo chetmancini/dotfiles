@@ -11,7 +11,7 @@ Yazi is a fast, async terminal file manager with image preview support, git inte
 **Config directory:** `yazi/` symlinked to `~/.config/yazi`
 
 **Dependencies:**
-- `yazi` (via Brewfile)
+- `yazi` and `ya` (via mise)
 - `ffmpegthumbnailer` (video thumbnails)
 - `unar` (archive preview)
 - `jq` (JSON preview)

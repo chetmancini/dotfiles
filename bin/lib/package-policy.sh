@@ -26,7 +26,17 @@ zoxide|formula|zoxide|zoxide|mise|Install zoxide with mise, not Homebrew
 shellcheck|formula|shellcheck|shellcheck|mise|Install shellcheck with mise, not Homebrew
 shfmt|formula|shfmt|shfmt|mise|Install shfmt with mise, not Homebrew
 stylua|formula|stylua|stylua|mise|Install stylua with mise, not Homebrew
+rust|formula|rust|rustc|mise|Install Rust with mise, not Homebrew
 rtk|formula|rtk|rtk|mise|Install rtk with mise, not Homebrew
+eza|formula|eza|eza|mise|Install eza with mise, not Homebrew
+dust|formula|dust|dust|mise|Install dust with mise, not Homebrew
+procs|formula|procs|procs|mise|Install procs with mise, not Homebrew
+sd|formula|sd|sd|mise|Install sd with mise, not Homebrew
+tokei|formula|tokei|tokei|mise|Install tokei with mise, not Homebrew
+delta|formula|git-delta|delta|mise|Install delta with mise, not Homebrew
+atuin|formula|atuin|atuin|mise|Install atuin with mise, not Homebrew
+direnv|formula|direnv|direnv|mise|Install direnv with mise, not Homebrew
+yazi|formula|yazi|yazi|mise|Install yazi with mise, not Homebrew
 mise|formula|mise|mise|vendor|Install mise with the official installer: curl https://mise.run | sh
 claude-code|cask|claude-code|claude|vendor|Use the official Claude Code installer; Homebrew releases can lag
 EOF

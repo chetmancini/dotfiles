@@ -46,7 +46,7 @@ managed_symlinks_for_group() {
         case "${DOTFILES_PROFILE:-desktop}:$source_rel" in
             minimal:*)
                 case "$source_rel" in
-                    .gitconfig | .gitignore | .zshrc | .bashrc | .bash_profile | .tmux.conf) ;;
+                    .gitconfig | .gitignore | .zshrc | .bashrc | .bash_profile | .tmux.conf | mise) ;;
                     *) continue ;;
                 esac
                 ;;

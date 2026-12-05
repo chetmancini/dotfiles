@@ -32,6 +32,8 @@ ruff = { version = "latest", auto_update = false }
 shellcheck = { version = "latest", auto_update = false }
 shfmt = { version = "latest", auto_update = false }
 stylua = { version = "latest", auto_update = false }
+# eza and tokei build from crates.io because upstream binaries do not cover both platforms.
+rust = { version = "latest", auto_update = false }
 
 # Everyday CLIs: background updates at shell prompts, after a release delay.
 gh = { version = "latest", auto_update = "24h", minimum_release_age = "3d" }
@@ -42,5 +44,17 @@ bat = { version = "latest", auto_update = "24h", minimum_release_age = "3d" }
 fzf = { version = "latest", auto_update = "24h", minimum_release_age = "3d" }
 zoxide = { version = "latest", auto_update = "24h", minimum_release_age = "3d" }
 rtk = { version = "latest", auto_update = "24h", minimum_release_age = "3d" }
+"cargo:eza" = { version = "latest", locked = true, auto_update = "24h", minimum_release_age = "3d" }
+dust = { version = "latest", auto_update = "24h", minimum_release_age = "3d" }
+"github:dalance/procs" = { version = "latest", auto_update = "24h", minimum_release_age = "3d" }
+sd = { version = "latest", auto_update = "24h", minimum_release_age = "3d" }
+"cargo:tokei" = { version = "latest", locked = true, auto_update = "24h", minimum_release_age = "3d" }
+delta = { version = "latest", auto_update = "24h", minimum_release_age = "3d", os = ["linux", "macos/arm64"] }
+atuin = { version = "latest", auto_update = "24h", minimum_release_age = "3d", os = ["linux", "macos/arm64"], libc = "musl" }
+direnv = { version = "latest", auto_update = "24h", minimum_release_age = "3d" }
+yazi = { version = "latest", auto_update = "24h", minimum_release_age = "3d", libc = "musl" }
+# Delta has no current Intel Mac asset. Atuin has one outside the aqua recipe.
+"cargo:git-delta" = { version = "latest", locked = true, auto_update = "24h", minimum_release_age = "3d", os = ["macos/x64"] }
+"github:atuinsh/atuin" = { version = "latest", auto_update = "24h", minimum_release_age = "3d", os = ["macos/x64"], asset_pattern = "atuin-x86_64-apple-darwin.tar.gz" }
 "npm:cf" = "1.0.0-beta.23"
 "npm:oxfmt" = "latest"

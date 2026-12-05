@@ -1,4 +1,4 @@
-# Shell, Git, tmux; Python resolves symlinks in doctor.
+# Shell, Git, tmux; Python resolves symlinks in doctor. Mise supplies gh and delta.
 git
 zsh
 tmux
@@ -6,5 +6,3 @@ python
 zsh-autosuggestions
 zsh-syntax-highlighting
 zsh-history-substring-search
-git-delta
-github-cli

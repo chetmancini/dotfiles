@@ -7,6 +7,7 @@ setup() {
     mkdir -p "$HOME" "$TEST_ROOT/bin"
     export PATH="$TEST_ROOT/bin:$PATH"
     export PACKAGE_LOG="$TEST_ROOT/packages"
+    export MISE_PACKAGE_LOG="$TEST_ROOT/mise-packages"
 }
 
 teardown() {
@@ -14,8 +15,21 @@ teardown() {
 }
 
 platform() {
-    printf '#!/bin/sh\necho %s\n' "$1" >"$TEST_ROOT/bin/uname"
+    printf '#!/bin/sh\nif [ "$1" = -m ]; then echo %s; else echo %s; fi\n' "${2:-arm64}" "$1" >"$TEST_ROOT/bin/uname"
     chmod +x "$TEST_ROOT/bin/uname"
+}
+
+stub_mise() {
+    cat >"$TEST_ROOT/bin/mise" <<'MISE'
+#!/bin/sh
+[ -L "$HOME/.config/mise" ] || exit 41
+# Compare resolved paths because TMPDIR may have a trailing slash on macOS.
+home_real=$(cd "$HOME" && pwd -P) || exit 42
+pwd_real=$(pwd -P) || exit 42
+[ "$pwd_real" = "$home_real" ] || exit 42
+printf '%s\n' "$*" >"$MISE_PACKAGE_LOG"
+MISE
+    chmod +x "$TEST_ROOT/bin/mise"
 }
 
 install_profile() {
@@ -123,20 +137,26 @@ install_profile() {
     [ -z "$(ls -A "$HOME")" ]
 }
 
-@test "Arch install uses cumulative native packages and preview never executes sudo" {
+@test "Arch installs native packages and mise tools in separate steps" {
     platform Linux
+    stub_mise
     printf '#!/bin/sh\nexit 0\n' >"$TEST_ROOT/bin/pacman"
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$PACKAGE_LOG"\n' >"$TEST_ROOT/bin/sudo"
     chmod +x "$TEST_ROOT/bin/pacman" "$TEST_ROOT/bin/sudo"
     run "$DOTFILES_DIR/install.sh" --profile development --plan --yes --skip-tpm --skip-api-keys --skip-hooks --no-clear
     [ "$status" -eq 0 ]
     [[ "$output" == *"sudo pacman -S --needed"* ]]
+    [[ "$output" == *"Would run: mise install (global config:"* ]]
     [ ! -e "$PACKAGE_LOG" ]
+    [ ! -e "$MISE_PACKAGE_LOG" ]
     run "$DOTFILES_DIR/install.sh" --profile development --yes --skip-tpm --skip-api-keys --skip-hooks --no-clear
     [ "$status" -eq 0 ]
     grep -qx git "$PACKAGE_LOG"
     grep -qx neovim "$PACKAGE_LOG"
     grep -qx wl-clipboard "$PACKAGE_LOG"
+    [ "$(cat "$MISE_PACKAGE_LOG")" = install ]
+    run grep -Ex 'atuin|direnv|eza|git-delta|yazi' "$PACKAGE_LOG"
+    [ "$status" -eq 1 ]
     run grep -qx ghostty "$PACKAGE_LOG"
     [ "$status" -eq 1 ]
     run grep -qx -- -Sy "$PACKAGE_LOG"
@@ -145,29 +165,40 @@ install_profile() {
 
 @test "Mac development excludes all desktop casks from Homebrew" {
     platform Darwin
+    stub_mise
     cat >"$TEST_ROOT/bin/brew" <<'BREW'
 #!/bin/sh
 if [ "$1" = bundle ]; then
     printf '%s\n' "$HOMEBREW_BUNDLE_CASK_SKIP" > "$PACKAGE_LOG"
 fi
 BREW
-    cat >"$TEST_ROOT/bin/mise" <<'MISE'
-#!/bin/sh
-[ -L "$HOME/.config/mise" ] || exit 41
-# macOS TMPDIR often ends in a slash, so mktemp paths contain "//".
-# cd canonicalizes PWD; compare resolved paths, not the raw strings.
-home_real=$(cd "$HOME" && pwd -P) || exit 42
-pwd_real=$(pwd -P) || exit 42
-[ "$pwd_real" = "$home_real" ] || exit 42
-printf '%s\n' "$*" >"$MISE_PACKAGE_LOG"
-MISE
-    export MISE_PACKAGE_LOG="$TEST_ROOT/mise-packages"
-    chmod +x "$TEST_ROOT/bin/brew" "$TEST_ROOT/bin/mise"
+    chmod +x "$TEST_ROOT/bin/brew"
     run "$DOTFILES_DIR/install.sh" --profile development --yes --skip-tpm --skip-api-keys --skip-hooks --no-clear
     [ "$status" -eq 0 ]
     grep -q ghostty "$PACKAGE_LOG"
     grep -q font-hack "$PACKAGE_LOG"
     [ "$(cat "$MISE_PACKAGE_LOG")" = install ]
+}
+
+@test "minimal installs gh and delta through mise on macOS and Linux" {
+    stub_mise
+    for tool in brew pacman sudo; do
+        printf '#!/bin/sh\nexit 0\n' >"$TEST_ROOT/bin/$tool"
+        chmod +x "$TEST_ROOT/bin/$tool"
+    done
+    for host in Darwin:arm64 Darwin:x86_64 Linux:x86_64; do
+        platform "${host%:*}" "${host#*:}"
+        export HOME="$TEST_ROOT/minimal-${host/:/-}"
+        mkdir -p "$HOME"
+        run "$DOTFILES_DIR/install.sh" --profile minimal --yes --skip-tpm --skip-hooks --no-clear
+        [ "$status" -eq 0 ]
+        if [ "$host" = Darwin:x86_64 ]; then
+            [ "$(cat "$MISE_PACKAGE_LOG")" = 'install gh rust cargo:git-delta' ]
+        else
+            [ "$(cat "$MISE_PACKAGE_LOG")" = 'install gh delta' ]
+        fi
+        rm "$MISE_PACKAGE_LOG"
+    done
 }
 
 @test "Linux rejects optional Mac packages before installing anything" {

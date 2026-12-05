@@ -15,26 +15,18 @@ tap "can1357/tap"
 #==============================================================================
 brew "git"                      # Git (also in minimal profile)
 brew "zsh"                      # Primary shell
-brew "atuin"                    # SQLite shell history + better search (^R)
 brew "btop"                     # Resource monitor
 brew "chafa"                    # Terminal image viewer (yazi fallback)
 brew "coreutils"                # GNU utilities
 brew "curl"                     # URL transfer tool
-brew "direnv"                   # Per-project env via .envrc
-brew "dust"                     # Better du
-brew "eza"                      # Better ls
 brew "fastfetch"                # System info
 brew "gnupg"                    # GPG encryption
 brew "docker"                   # Docker CLI (completions ship with the CLI; docker-completion is deprecated)
 brew "grep"                     # GNU grep
 brew "htop"                     # Process viewer
-brew "procs"                    # Better ps
 brew "pup"                      # Datadog CLI
-brew "sd"                       # Better sed
 brew "tmux"                     # Terminal multiplexer
-brew "tokei"                    # Code statistics
 brew "wget"                     # File downloader
-brew "yazi"                     # File browser
 brew "zsh-autosuggestions"      # Fish-style suggestions as you type
 brew "zsh-history-substring-search"  # Up/down substring history
 brew "zsh-syntax-highlighting"  # Command syntax coloring
@@ -46,7 +38,6 @@ brew "zsh-syntax-highlighting"  # Command syntax coloring
 # Activated in zsh/tools/mise.zsh. Do not brew install mise.
 brew "awscli"                   # AWS CLI
 brew "aws-vault"                # AWS credentials manager
-brew "git-delta"                # Better git diffs
 brew "git-lfs"                  # Large file storage
 brew "neovim"                   # Hyperextensible Vim
 brew "tig"                      # Git TUI

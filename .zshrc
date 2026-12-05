@@ -8,12 +8,12 @@ _zsh_modules=(
   path
   platform
   theme
-  aliases
   git
   functions
   secrets
   tools/cache
   tools/mise
+  aliases
   tools/fzf
   tools/zoxide
   tools/direnv
