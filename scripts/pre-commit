@@ -20,6 +20,12 @@ if ! echo "$staged" | grep -Eq '\.(sh|bash|zsh|toml|bats)$|^(Makefile|Brewfile|i
     exit 0
 fi
 
+# Clear git hook env vars (especially GIT_INDEX_FILE) before running tests so
+# fixtures creating temporary repos/worktrees do not inherit this commit's index.
+while IFS= read -r _git_var; do
+    unset "$_git_var"
+done < <(git rev-parse --local-env-vars)
+
 echo "pre-commit: running make check..."
 if ! make check 2>&1; then
     echo ""
