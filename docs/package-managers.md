@@ -11,16 +11,19 @@ hard to reason about.
 | Remaining intentional JavaScript globals | npm or pnpm | Prefer Mise for published standalone CLIs; retain editable local packages and tools that require their package manager. Project dependencies stay local. |
 | Vendor-managed CLIs | Vendor installer | Mise itself uses its official installer. Claude Code stays vendor-managed in this migration; its desktop cask is a separate app. |
 
-`mise/config.toml` is linked to `~/.config/mise/config.toml`. On macOS,
-`install.sh` installs its tools after linking config for development and desktop
-profiles. Minimal retains its native shell/Git tools without installing Mise.
-Arch's native package manifests are unchanged in this migration.
+On macOS and Linux, `install.sh` links the `mise/` directory to
+`~/.config/mise` before installing tools. With package installation enabled,
+`minimal` requests `gh` and `delta`. Intel Macs request `gh`, `rust` and
+`cargo:git-delta` to build the delta executable. Both `development` and
+`desktop` install the full set of tools declared for the host platform.
 
-Mise checks for its own updates weekly, with a three-day release delay. Selected
-everyday CLIs opt into daily updates with the same delay; build/package tools
-and runtimes upgrade only on request. Global Node/Python requests permit patch
-updates within their selected minor versions. Pin exact versions in project
-configs when needed. Auto-updates never rewrite project configuration.
+The update settings in [mise/config.toml](../mise/config.toml) apply separately.
+
+- Mise checks for its own updates every three days and waits one day after release.
+- Everyday CLIs with `auto_update = "24h"` use a three-day minimum release age.
+- Build and package tools with `auto_update = false` require a manual upgrade.
+- Global Node and Python versions are pinned exactly. Change the pins to take
+  patch releases or use a project configuration to select a different version.
 
 A vendor updater must not overwrite Mise's versioned installation. Keep a tool
 vendor-owned until its updater is disabled or delegates to Mise correctly.

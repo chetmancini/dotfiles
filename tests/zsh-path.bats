@@ -101,3 +101,25 @@ EOF
     '
     [ "$status" -eq 0 ]
 }
+
+@test "editor selection sees nvim added by path setup and falls back to vi when absent" {
+    mkdir -p "$HOME/bin"
+    printf '#!/bin/sh\nexit 0\n' >"$HOME/bin/nvim"
+    chmod +x "$HOME/bin/nvim"
+    run env DOTFILES_DIR="$DOTFILES_DIR" PATH=/usr/bin:/bin zsh -dfc '
+        PATH=""
+        source "$DOTFILES_DIR/zsh/options.zsh"
+        source "$DOTFILES_DIR/zsh/path.zsh"
+        [[ "${commands[nvim]}" == "$HOME/bin/nvim" ]] || exit 1
+        source "$DOTFILES_DIR/zsh/aliases.zsh"
+        [[ "$EDITOR" == nvim && "${aliases[vi]}" == nvim ]]
+    '
+    [ "$status" -eq 0 ]
+
+    run env DOTFILES_DIR="$DOTFILES_DIR" PATH=/usr/bin:/bin zsh -dfc '
+        PATH=""
+        source "$DOTFILES_DIR/zsh/aliases.zsh"
+        [[ "$EDITOR" == vi && -z "${aliases[vi]:-}" ]]
+    '
+    [ "$status" -eq 0 ]
+}

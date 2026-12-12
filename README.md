@@ -34,8 +34,9 @@ On first install, macOS defaults to `desktop` and uses Homebrew for native packa
 Linux defaults to `development`. Arch/Omarchy uses the cumulative `packages/arch.*`
 lists with `pacman -S --needed`. Other Linux distributions must supply native
 packages through their package manager. The installer uses the same mise config
-across platforms. It installs gh and delta for `minimal` and all declared mise
-tools for `development` and `desktop`.
+across platforms. It installs gh and delta for `minimal` (including Rust to
+build delta on Intel Macs) and all applicable mise tools for `development`
+and `desktop`.
 
 ```bash
 # Omarchy: inspect exactly which existing configs would be replaced first
@@ -89,11 +90,12 @@ from partial profiles, and does not check Homebrew drift for native Linux instal
 
 ## Homebrew Packages
 
-Packages are split into **core** and **optional** profiles.
+The macOS install profile selects the native package list.
 
 | File | Purpose | Default install |
 |------|---------|-----------------|
-| `Brewfile` | Daily CLI, languages, k8s, Ghostty, fonts | Yes (`install.sh` / `brew bundle`) |
+| `Brewfile.minimal` | Shell, Git, tmux, Python and shell plugins | `minimal` |
+| `Brewfile` | Core native tools, Ghostty, fonts | `development` skips casks, `desktop` includes them |
 | `Brewfile.optional` | AI IDEs, messaging, heavy casks, fun extras | Opt-in |
 | `Brewfile.openclaw` | OpenClaw skill tools: GIF search, Places, iMessage | Separate opt-in |
 
@@ -138,8 +140,11 @@ Optional includes AI apps (Claude, Cursor, Zed, …), messaging, Adobe, MacTeX, 
 
 On macOS and Linux, `mise/config.toml` manages runtimes, build tools, and standalone
 CLIs. Everyday tools include eza, dust, procs, sd, tokei, delta, atuin, direnv,
-and yazi. Mise checks for tool updates every 24 hours and selects releases at
-least three days old. Eza, Tokei, and Delta on Intel Macs build with mise-managed
+and yazi. These CLIs check for updates every 24 hours and select releases at
+least three days old. Mise itself checks every three days with a one-day
+release delay. Node and Python use exact version pins.
+
+Eza and Tokei on all platforms, plus Delta on Intel Macs, build with mise-managed
 Rust and require a native compiler toolchain (Xcode Command Line Tools on macOS,
 `base-devel` on Arch).
 
@@ -197,8 +202,8 @@ the installer in a temporary home directory.
 
 ## Adding New Tools
 
-1. Daily CLI → `Brewfile`; experimental/GUI apps → `Brewfile.optional`
-2. Run `brew bundle --file=…` for the right profile
+1. Put standalone developer CLIs in `mise/config.toml`, native packages in the appropriate Brewfile or Arch list, and optional Mac apps in `Brewfile.optional`
+2. Run `mise install` or the native package manager for the selected profile
 3. If config needed, add symlink to `bin/lib/symlinks.sh` (+ install/doctor)
 4. Add any shell integration under `zsh/` (and one line in `.zshrc` if a new module)
 

@@ -203,3 +203,80 @@ EOF
     '
     [ "$status" -eq 0 ]
 }
+
+@test "refresh-secrets round-trips escaped values and retains previous values on partial refresh" {
+    run env DOTFILES_DIR="$DOTFILES_DIR" PATH=/usr/bin:/bin zsh -dfc '
+        op() {
+            [[ "$1" == whoami ]] && return 0
+            [[ "$1" == read ]] || return 1
+            case "$2" in
+                op://first) print -r -- "$first" ;;
+                op://second) print -r -- "$second"; return "$read_status" ;;
+                *) return 1 ;;
+            esac
+        }
+        source "$DOTFILES_DIR/api_keys_1password.sh.template"
+        _dotfiles_op_entries=("TEST_FIRST|first" "TEST_SECOND|second")
+        first=before
+        second="spaces \\n \\t \$literal ; * \"quoted\""
+        original="$second"
+        read_status=0
+        refresh-secrets || exit 1
+        [[ "$TEST_FIRST" == before && "$TEST_SECOND" == "$original" ]] || exit 2
+        zmodload zsh/stat
+        zstat -A mode +mode "$_DOTFILES_OP_CACHE" || exit 3
+        (( (mode[1] & 8#777) == 8#600 )) || exit 4
+
+        first=after
+        second=discard
+        read_status=1
+        unset TEST_FIRST TEST_SECOND
+        refresh-secrets || exit 5
+        [[ "$TEST_FIRST" == after && "$TEST_SECOND" == "$original" ]] || exit 6
+        unset TEST_FIRST TEST_SECOND
+        source "$_DOTFILES_OP_CACHE"
+        [[ "$TEST_FIRST" == after && "$TEST_SECOND" == "$original" ]]
+    '
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"1/2 fetched"* ]]
+    [[ "$output" != *"quoted"* ]]
+}
+
+@test "refresh-secrets leaves the previous cache intact after total read failure or a failed write" {
+    mkdir -p "$HOME/.cache/dotfiles"
+    local cache="$HOME/.cache/dotfiles/op-secrets.zsh"
+    printf 'export TEST_FIRST=before\n' >"$cache"
+    touch -t 202001010000 "$cache"
+    run env DOTFILES_DIR="$DOTFILES_DIR" PATH=/usr/bin:/bin zsh -dfc '
+        op() {
+            [[ "$1" == whoami ]] && return 0
+            [[ "$1" == read && "$failure" == write ]] || return 1
+            print -r -- after
+        }
+        source "$DOTFILES_DIR/api_keys_1password.sh.template"
+        _dotfiles_op_entries=("TEST_FIRST|first")
+        zmodload zsh/stat
+        zstat -A original +mtime "$_DOTFILES_OP_CACHE" || exit 1
+        # Fail the cache write only, keeping the fake op output intact.
+        print() {
+            if [[ "$1" == -rl ]]; then
+                touch "$HOME/write-attempted"
+                return 1
+            fi
+            builtin print "$@"
+        }
+        for failure in read write; do
+            refresh-secrets && exit 2
+            [[ "$TEST_FIRST" == before ]] || exit 3
+            [[ "$(<"$_DOTFILES_OP_CACHE")" == "export TEST_FIRST=before" ]] || exit 4
+            zstat -A current +mtime "$_DOTFILES_OP_CACHE" || exit 5
+            [[ "$current" == "$original" ]] || exit 6
+            temps=("$HOME"/.cache/dotfiles/.op-secrets.*(N))
+            (( ${#temps} == 0 )) || exit 7
+        done
+        [[ -f "$HOME/write-attempted" ]]
+    '
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"no values fetched"* ]]
+    [[ "$output" != *"secrets refreshed"* ]]
+}

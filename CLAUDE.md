@@ -16,13 +16,21 @@ This is a personal dotfiles repository for macOS/Linux environment configuration
 4. Secrets (`zsh/secrets.zsh`): optional local plaintext `api_keys.sh`, then preferred `api_keys_1password.sh` (both gitignored; `api_keys_1password.sh.template` tracked)
 5. Tools include fzf, zoxide, mise, direnv, atuin (Ctrl-R); plugins (autosuggestions, history-substring-search, syntax-highlighting) load last from Homebrew
 
-### Homebrew Package Management
+### Package Management
 
-Packages are split across two files:
-- `Brewfile` — **core** daily CLI/dev stack (default `install.sh` brew step)
+Mise supplies standalone developer CLIs and runtimes on both macOS and Linux.
+The minimal profile requests gh and delta (gh, rust and cargo:git-delta on
+Intel Macs). Development and desktop install all applicable mise tools.
+Node and Python are pinned exactly. Mise checks for self-updates every three
+days with a one-day release delay. Selected CLIs check daily with a three-day
+delay. See `docs/package-managers.md` for the ownership policy.
+
+On macOS, Homebrew supplies native packages and desktop apps.
+- `Brewfile.minimal` — minimal profile
+- `Brewfile` — development skips casks, desktop includes them
 - `Brewfile.optional` — AI IDEs, messaging, heavy casks; install via `--with-optional-brew` or `brew bundle --file=Brewfile.optional`
-- `brew-sync` checks drift against **core** only; optional packages are not treated as extras
-- Organized by category: CLI tools, development, databases, casks, fonts
+- `Brewfile.openclaw` — separate opt-in tools
+- `brew-sync` checks the selected profile and excludes optional packages from drift
 
 ### Symlink-based Installation
 
@@ -151,7 +159,7 @@ Modular configuration in `nvim/` (no LazyVim / lazy.nvim):
 - New shell aliases go in `zsh/aliases.zsh` or `zsh/git.zsh`; new tools get `zsh/tools/<name>.zsh` plus an orchestrator entry in `.zshrc`
 - Plugins that wrap ZLE must load in `zsh/plugins.zsh` after custom widgets (syntax-highlighting last)
 - Prefer API keys via `api_keys_1password.sh` (template tracked; live file gitignored). Startup sources the cache only; `refresh-secrets` is the one `op` prompt. Plaintext `api_keys.sh` is bootstrap-only.
-- Daily tools → `Brewfile`; experimental/GUI → `Brewfile.optional`
+- Standalone developer CLIs belong in `mise/config.toml`. Native dependencies use Brewfiles or `packages/arch.*`, and optional Mac apps use `Brewfile.optional`.
 - mise is installed with the official installer (`curl https://mise.run | sh` → `~/.local/bin/mise`), not Homebrew; activation lives in `zsh/tools/mise.zsh`
 - Legacy `vim/` and `iterm/` are kept in-repo but not installed by default
 - If tools need config, add symlinks in `bin/lib/symlinks.sh` and validation to `bin/doctor`

@@ -157,12 +157,15 @@ mask_key() {
 }
 
 # curl wrapper: prints HTTP code to stdout, body to temp file
-# Usage: http_code=$(curl_check <tmp_body> <curl args...>)
+# A private header goes through stdin, never through curl arguments.
+# Pass an empty header for providers that authenticate in the request body.
 curl_check() {
-    local body_file="$1"
-    shift
-    local code
-    if ! code=$(curl -sS --max-time "$TIMEOUT" -o "$body_file" -w "%{http_code}" "$@" 2>/dev/null); then
+    local body_file="$1" header="$2" code
+    shift 2
+    if [[ -n "$header" ]]; then
+        set -- -H @- "$@"
+    fi
+    if ! code=$(curl -sS --max-time "$TIMEOUT" -o "$body_file" -w "%{http_code}" "$@" <<<"$header" 2>/dev/null); then
         echo "000"
         return
     fi
@@ -180,7 +183,7 @@ validate_openai() {
     local body code
     body=$(mktemp)
     trap 'rm -f "$body"' RETURN
-    code=$(curl_check "$body" -H "Authorization: Bearer $key" https://api.openai.com/v1/models)
+    code=$(curl_check "$body" "Authorization: Bearer $key" https://api.openai.com/v1/models)
     case "$code" in
         200) echo "OK|HTTP $code" ;;
         401) echo "INVALID|HTTP 401 unauthorized" ;;
@@ -200,7 +203,7 @@ validate_anthropic() {
     body=$(mktemp)
     trap 'rm -f "$body"' RETURN
     # Models listing is cheapest; falls back to messages probe if endpoint 404s for older keys
-    code=$(curl_check "$body" -H "x-api-key: $key" -H "anthropic-version: 2023-06-01" https://api.anthropic.com/v1/models)
+    code=$(curl_check "$body" "x-api-key: $key" -H "anthropic-version: 2023-06-01" https://api.anthropic.com/v1/models)
     case "$code" in
         200) echo "OK|HTTP $code" ;;
         401) echo "INVALID|HTTP 401 unauthorized" ;;
@@ -211,8 +214,8 @@ validate_anthropic() {
             local body2 code2
             body2=$(mktemp)
             trap 'rm -f "$body" "$body2"' RETURN
-            code2=$(curl_check "$body2" -X POST \
-                -H "x-api-key: $key" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+            code2=$(curl_check "$body2" "x-api-key: $key" -X POST \
+                -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
                 -d '{"model":"claude-3-haiku-20240307","max_tokens":1,"messages":[{"role":"user","content":"hi"}]}' \
                 https://api.anthropic.com/v1/messages)
             case "$code2" in
@@ -236,7 +239,7 @@ validate_github() {
     local body code
     body=$(mktemp)
     trap 'rm -f "$body"' RETURN
-    code=$(curl_check "$body" -H "Authorization: token $key" -H "Accept: application/vnd.github.v3+json" https://api.github.com/user)
+    code=$(curl_check "$body" "Authorization: token $key" -H "Accept: application/vnd.github.v3+json" https://api.github.com/user)
     case "$code" in
         200) echo "OK|HTTP $code" ;;
         401) echo "INVALID|HTTP 401 bad credentials" ;;
@@ -259,7 +262,7 @@ validate_tavily() {
     trap 'rm -f "$body" "$payload"' RETURN
     # The key stays in this shell and a mode-0600 file. It is not a curl argument.
     TAVILY_API_KEY="$key" TAVILY_PAYLOAD="$payload" python3 -c 'import json, os; json.dump({"api_key": os.environ["TAVILY_API_KEY"], "query": "test", "max_results": 1, "include_answer": False}, open(os.environ["TAVILY_PAYLOAD"], "w"))'
-    code=$(curl_check "$body" -X POST -H "Content-Type: application/json" \
+    code=$(curl_check "$body" "" -X POST -H "Content-Type: application/json" \
         -d @"$payload" \
         https://api.tavily.com/search)
     case "$code" in
@@ -280,13 +283,13 @@ validate_langchain() {
     local body code
     body=$(mktemp)
     trap 'rm -f "$body"' RETURN
-    code=$(curl_check "$body" -H "x-api-key: $key" https://api.smith.langchain.com/info 2>/dev/null)
+    code=$(curl_check "$body" "x-api-key: $key" https://api.smith.langchain.com/info 2>/dev/null)
     # LangSmith returns 200/401; some deployments use /api/v1/info — try fallback on 404
     if [[ "$code" == "404" ]]; then
         local body2 code2
         body2=$(mktemp)
         trap 'rm -f "$body" "$body2"' RETURN
-        code2=$(curl_check "$body2" -H "x-api-key: $key" https://api.smith.langchain.com/api/v1/sessions 2>/dev/null || echo "000")
+        code2=$(curl_check "$body2" "x-api-key: $key" https://api.smith.langchain.com/api/v1/sessions 2>/dev/null || echo "000")
         case "$code2" in
             200 | 201) echo "OK|HTTP $code2 (via sessions)" ;;
             401 | 403) echo "INVALID|HTTP $code2 unauthorized" ;;
@@ -316,6 +319,13 @@ previews=()
 for i in "${!KEYS[@]}"; do
     var="${KEYS[$i]}"
     val="${!var:-}"
+    # Reject embedded header delimiters before generating even a masked preview.
+    if [[ "$val" == *$'\r'* || "$val" == *$'\n'* ]]; then
+        previews+=("****")
+        statuses+=("INVALID")
+        details+=("key contains a line break")
+        continue
+    fi
     previews+=("$(mask_key "$val")")
     case "$var" in
         OPENAI_API_KEY) out=$(validate_openai) ;;

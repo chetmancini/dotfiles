@@ -25,7 +25,13 @@ alias ...='cd ../..'
 alias ....='cd ../../..'
 alias .....='cd ../../../../'
 alias grep='grep --color=auto'
-command -v nvim >/dev/null 2>&1 && alias vi='nvim'
+# Choose the editor after constructing PATH and activating mise.
+if command -v nvim >/dev/null 2>&1; then
+  export EDITOR=nvim
+  alias vi='nvim'
+else
+  export EDITOR=vi
+fi
 alias wget='wget -c'
 alias x='exit'
 alias biggest='dust -r -n 40'  # Top 40 largest dirs/files
