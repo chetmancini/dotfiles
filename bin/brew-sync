@@ -64,7 +64,7 @@ print_help() {
     echo "  --remove       Remove uninstalled packages from core Brewfile"
     echo "  --update       Full update: brew bundle dump --force (core only)"
     echo "  --check        Only check for drift (default)"
-    echo "                 exit 0 in sync, 1 manifest drift, 3 outdated packages only"
+    echo "                 exit 0 in sync, 1 manifest drift, 2 query failed, 3 outdated only"
     echo "  --dry-run      Show what would be done without making changes"
     echo "  -h, --help     Show this help message"
     echo ""
@@ -232,9 +232,15 @@ check_drift() {
     local brewfile_casks installed_casks
 
     brewfile_formulae=$(get_brewfile_formulae)
-    installed_formulae=$(get_installed_formulae)
+    if ! installed_formulae=$(get_installed_formulae); then
+        echo "Failed to query installed Homebrew formulae" >&2
+        return 2
+    fi
     brewfile_casks=$(get_brewfile_casks)
-    installed_casks=$(get_installed_casks)
+    if ! installed_casks=$(get_installed_casks); then
+        echo "Failed to query installed Homebrew casks" >&2
+        return 2
+    fi
     local optional_formulae optional_casks
     optional_formulae=$(get_optional_formulae)
     optional_casks=$(get_optional_casks)
@@ -297,7 +303,10 @@ check_drift() {
         echo -e "${YELLOW}Formulae installed but not in Brewfile:${NC}"
         # Resolve autoremovable deps once instead of once per package
         local autoremovable
-        autoremovable=$(brew autoremove --dry-run 2>/dev/null || true)
+        if ! autoremovable=$(brew autoremove --dry-run 2>/dev/null); then
+            echo "Failed to query autoremovable Homebrew packages" >&2
+            return 2
+        fi
         echo "$formulae_not_in_brewfile" | while read -r pkg; do
             # Skip autoremovable packages
             if ! grep -qx "$pkg" <<<"$autoremovable"; then
@@ -320,7 +329,10 @@ check_drift() {
     # Outdated packages are an upgrade, not Brewfile drift.
     echo -e "${BLUE}Checking for outdated packages...${NC}"
     local outdated outdated_found=false
-    outdated=$(brew outdated 2>/dev/null || true)
+    if ! outdated=$(brew outdated 2>/dev/null); then
+        echo "Failed to query outdated Homebrew packages" >&2
+        return 2
+    fi
     if [ -n "$outdated" ]; then
         local outdated_count
         outdated_count=$(echo "$outdated" | wc -l | tr -d ' ')
@@ -542,9 +554,10 @@ remove_uninstalled() {
     fi
 }
 
-# Drop entries from a generated Brewfile when the policy's preferred non-Brew
-# owner already provides them. `brew bundle dump` cannot express this itself.
-prune_policy_satisfied_entries() {
+# A dump includes optional installs and tools already supplied by other managers.
+# Preserve taps since they can also supply core packages.
+prune_noncore_entries() {
+    local optional_formulae="$1" optional_casks="$2"
     local temp_file line kind package satisfaction
 
     temp_file=$(mktemp)
@@ -554,9 +567,15 @@ prune_policy_satisfied_entries() {
         if grep -qE '^[[:space:]]*brew[[:space:]]+["'\'']' <<<"$line"; then
             kind="brew"
             package=$(echo "$line" | sed -E "s/^[[:space:]]*brew[[:space:]]+[\"']([^\"']+)[\"'].*/\1/" | short_formula_names)
+            if grep -Fxq -- "$package" <<<"$optional_formulae"; then
+                continue
+            fi
         elif grep -qE '^[[:space:]]*cask[[:space:]]+["'\'']' <<<"$line"; then
             kind="cask"
             package=$(echo "$line" | sed -E "s/^[[:space:]]*cask[[:space:]]+[\"']([^\"']+)[\"'].*/\1/")
+            if grep -Fxq -- "$package" <<<"$optional_casks"; then
+                continue
+            fi
         fi
 
         if [ -n "$kind" ]; then
@@ -635,12 +654,17 @@ update_brewfile() {
             exit 0
         fi
 
+        # Preserve explicit core entries even when another profile lists them.
+        local optional_formulae optional_casks
+        optional_formulae=$(comm -23 <(get_optional_formulae) <(get_brewfile_formulae))
+        optional_casks=$(comm -23 <(get_optional_casks) <(get_brewfile_casks))
+
         # Backup existing
         cp "$BREWFILE" "$BREWFILE.backup.$(date +%Y%m%d-%H%M%S)"
 
         # Regenerate
         brew bundle dump --file="$BREWFILE" --force
-        prune_policy_satisfied_entries
+        prune_noncore_entries "$optional_formulae" "$optional_casks"
         prune_dependency_only_entries
 
         echo ""

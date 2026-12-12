@@ -161,16 +161,25 @@ run_brew_tasks() {
             local cask_before="$TEMP_DIR/brew_cask_before.out"
             local cask_after="$TEMP_DIR/brew_cask_after.out"
 
-            brew outdated --formula --verbose >"$formula_before" 2>&3 || true
-            brew outdated --cask --verbose >"$cask_before" 2>&3 || true
+            local snapshots_ok=true
+            if ! brew outdated --formula --verbose >"$formula_before" 2>&3 ||
+                ! brew outdated --cask --verbose >"$cask_before" 2>&3; then
+                echo "error:Failed to query outdated packages before upgrade, report unavailable"
+                snapshots_ok=false
+                task_failed=true
+            fi
 
             echo "info:[$(timestamp)] Running brew upgrade"
             if run_streamed_command "brew upgrade" brew upgrade --yes; then
-                brew outdated --formula >"$formula_after" 2>&3 || true
-                brew outdated --cask >"$cask_after" 2>&3 || true
-                echo "success:Packages upgraded"
-                emit_brew_upgrade_report "Packages" "$formula_before" "$formula_after"
-                emit_brew_upgrade_report "Apps" "$cask_before" "$cask_after"
+                if ! brew outdated --formula >"$formula_after" 2>&3 ||
+                    ! brew outdated --cask >"$cask_after" 2>&3; then
+                    echo "error:Failed to query outdated packages after upgrade, report unavailable"
+                    task_failed=true
+                elif [ "$snapshots_ok" = true ]; then
+                    echo "success:Packages upgraded"
+                    emit_brew_upgrade_report "Packages" "$formula_before" "$formula_after"
+                    emit_brew_upgrade_report "Apps" "$cask_before" "$cask_after"
+                fi
             else
                 echo "error:Failed to upgrade packages"
                 task_failed=true
@@ -451,40 +460,44 @@ update_single_repo() {
         current_branch=$(git rev-parse --abbrev-ref HEAD)
 
         if [ "$current_branch" = "$branch" ]; then
-            local stashed=false
-            # If we're on the primary branch with local changes, stash before pulling.
-            if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
-                # `git stash push` exits 0 and saves nothing when the only
-                # dirtiness is untracked files. Popping in that case restores
-                # an older stash onto the tree we just fast-forwarded.
-                local stash_before stash_after
-                stash_before=$(git stash list | wc -l | tr -d ' ')
-                if ! git stash push -m "update-everything auto-stash" >/dev/null 2>&1; then
+            local stash_oid="" stash_message="update-everything auto-stash ${TEMP_DIR##*/}"
+            local changes pull_ok=true
+            if ! changes=$(git status --porcelain --untracked-files=no); then
+                echo "error:$repo_name: failed to inspect local changes, skipping pull" >>"$output_file"
+                exit 0
+            fi
+            # Stash only tracked changes. An untracked-only tree creates no stash.
+            if [ -n "$changes" ]; then
+                if ! git stash push -m "$stash_message" >/dev/null; then
                     echo "error:$repo_name: failed to stash changes, skipping pull" >>"$output_file"
                     exit 0
                 fi
-                stash_after=$(git stash list | wc -l | tr -d ' ')
-                if [ "$stash_after" -gt "$stash_before" ]; then
-                    stashed=true
+                stash_oid=$(git rev-parse --verify refs/stash 2>/dev/null)
+                if [ -z "$stash_oid" ] || [[ "$(git log -1 --format=%s "$stash_oid")" != *": $stash_message" ]]; then
+                    echo "error:$repo_name: could not identify auto-stash, check git stash list before retrying" >>"$output_file"
+                    exit 0
                 fi
             fi
 
             echo "[$(timestamp)] Pulling $repo_name ($branch)..." >&3
-            if run_live_command git pull --ff-only origin "$branch"; then
-                if [ "$stashed" = true ]; then
-                    if git stash pop 2>/dev/null; then
-                        echo "success:$repo_name: pulled latest on $branch (stashed changes restored)" >>"$output_file"
-                    else
-                        echo "error:$repo_name: pulled latest on $branch but failed to restore stash (conflicts?)" >>"$output_file"
-                    fi
-                else
-                    echo "success:$repo_name: pulled latest on $branch" >>"$output_file"
-                fi
-            else
-                if [ "$stashed" = true ]; then
-                    git stash pop 2>/dev/null || true
-                fi
+            if ! run_live_command git pull --ff-only origin "$branch"; then
                 echo "error:$repo_name: failed to pull (might need rebase)" >>"$output_file"
+                pull_ok=false
+            fi
+
+            # Restore the exact stash, including staged hunks, even after a failed pull.
+            if [ -n "$stash_oid" ]; then
+                if ! git stash apply --index "$stash_oid" >/dev/null; then
+                    echo "error:$repo_name: failed to restore changes, inspect retained stash $stash_oid for conflicts" >>"$output_file"
+                    exit 0
+                fi
+                if [ "$(git rev-parse --verify refs/stash 2>/dev/null)" != "$stash_oid" ] || ! git stash drop -q; then
+                    echo "error:$repo_name: changes restored, check stash list for auto-stash $stash_oid" >>"$output_file"
+                    exit 0
+                fi
+            fi
+            if [ "$pull_ok" = true ]; then
+                echo "success:$repo_name: pulled latest on $branch${stash_oid:+ (stashed changes restored)}" >>"$output_file"
             fi
         else
             # On a different branch, refresh the local primary branch pointer from origin.
