@@ -192,12 +192,13 @@ get_installed_casks() { brew list --cask 2>/dev/null | sort -u; }
 exclude_policy_satisfied_packages() {
     local packages="$1"
     local satisfactions="$2"
-    local package
+    local package satisfied_names
 
     [ -n "$packages" ] || return 0
+    satisfied_names=$(cut -d'|' -f1 <<<"$satisfactions")
     while IFS= read -r package; do
         [ -n "$package" ] || continue
-        if ! printf '%s\n' "$satisfactions" | cut -d'|' -f1 | grep -Fxq "$package"; then
+        if ! grep -Fxq "$package" <<<"$satisfied_names"; then
             printf '%s\n' "$package"
         fi
     done <<EOF
@@ -299,7 +300,7 @@ check_drift() {
         autoremovable=$(brew autoremove --dry-run 2>/dev/null || true)
         echo "$formulae_not_in_brewfile" | while read -r pkg; do
             # Skip autoremovable packages
-            if ! echo "$autoremovable" | grep -qx "$pkg"; then
+            if ! grep -qx "$pkg" <<<"$autoremovable"; then
                 echo "  • $pkg"
             fi
         done
@@ -421,15 +422,7 @@ add_missing() {
         echo "$formulae_to_add" | while read -r pkg; do
             echo "  + $pkg"
             if [ "$DRY_RUN" = false ]; then
-                # Try to detect if it has a tap
-                local tap_info
-                tap_info=$(brew info "$pkg" 2>/dev/null | head -1 || true)
-                if echo "$tap_info" | grep -q "/"; then
-                    # Has a tap prefix
-                    echo "brew \"$pkg\"" >>"$BREWFILE"
-                else
-                    echo "brew \"$pkg\"" >>"$BREWFILE"
-                fi
+                echo "brew \"$pkg\"" >>"$BREWFILE"
             fi
         done
     fi
@@ -519,19 +512,19 @@ remove_uninstalled() {
             local should_keep=true
 
             # Check if line is a brew line with a package to remove
-            if echo "$line" | grep -qE '^[[:space:]]*brew[[:space:]]+["'\'']'; then
+            if grep -qE '^[[:space:]]*brew[[:space:]]+["'\'']' <<<"$line"; then
                 local pkg
                 pkg=$(echo "$line" | sed -E "s/^[[:space:]]*brew[[:space:]]+[\"']([^\"']+)[\"'].*/\1/" | short_formula_names)
-                if echo "$formulae_to_remove" | grep -Fxq "$pkg"; then
+                if grep -Fxq "$pkg" <<<"$formulae_to_remove"; then
                     should_keep=false
                 fi
             fi
 
             # Check if line is a cask line with a package to remove
-            if echo "$line" | grep -qE '^[[:space:]]*cask[[:space:]]+["'\'']'; then
+            if grep -qE '^[[:space:]]*cask[[:space:]]+["'\'']' <<<"$line"; then
                 local pkg
                 pkg=$(echo "$line" | sed -E "s/^[[:space:]]*cask[[:space:]]+[\"']([^\"']+)[\"'].*/\1/")
-                if echo "$casks_to_remove" | grep -Fxq "$pkg"; then
+                if grep -Fxq "$pkg" <<<"$casks_to_remove"; then
                     should_keep=false
                 fi
             fi
@@ -558,10 +551,10 @@ prune_policy_satisfied_entries() {
     while IFS= read -r line; do
         kind=""
         package=""
-        if echo "$line" | grep -qE '^[[:space:]]*brew[[:space:]]+["'\'']'; then
+        if grep -qE '^[[:space:]]*brew[[:space:]]+["'\'']' <<<"$line"; then
             kind="brew"
             package=$(echo "$line" | sed -E "s/^[[:space:]]*brew[[:space:]]+[\"']([^\"']+)[\"'].*/\1/" | short_formula_names)
-        elif echo "$line" | grep -qE '^[[:space:]]*cask[[:space:]]+["'\'']'; then
+        elif grep -qE '^[[:space:]]*cask[[:space:]]+["'\'']' <<<"$line"; then
             kind="cask"
             package=$(echo "$line" | sed -E "s/^[[:space:]]*cask[[:space:]]+[\"']([^\"']+)[\"'].*/\1/")
         fi
@@ -616,7 +609,7 @@ prune_dependency_only_entries() {
 
     temp_file=$(mktemp)
     while IFS= read -r line || [ -n "$line" ]; do
-        if echo "$line" | grep -qE '^[[:space:]]*brew[[:space:]]+["'\'']'; then
+        if grep -qE '^[[:space:]]*brew[[:space:]]+["'\'']' <<<"$line"; then
             package=$(echo "$line" | sed -E "s/^[[:space:]]*brew[[:space:]]+[\"']([^\"']+)[\"'].*/\1/" | short_formula_names)
             if is_dependency_only_formula "$package"; then
                 continue

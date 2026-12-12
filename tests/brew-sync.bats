@@ -104,13 +104,12 @@ EOF
 }
 
 @test "short_formula_names strips tap prefix" {
-    run bash -c "
-        source <(grep -A2 '^short_formula_names()' '$DOTFILES_DIR/bin/brew-sync')
-        printf 'can1357/tap/omp\nripgrep\n' | short_formula_names
-    "
+    run env HOME="$TMP_SYNC_ROOT" BREW_SYNC_SOURCE_ONLY=1 bash -c '
+        source "$0"
+        printf "%s\n" can1357/tap/omp ripgrep | short_formula_names
+    ' "$DOTFILES_DIR/bin/brew-sync"
     [ "$status" -eq 0 ]
-    [[ "$output" == *"omp"* ]]
-    [[ "$output" == *"ripgrep"* ]]
+    [ "$output" = $'omp\nripgrep' ]
 }
 
 @test "brew-sync --dry-run does not modify Brewfile" {

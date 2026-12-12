@@ -130,7 +130,7 @@ show_calendar() {
     fi
     agenda=$(gcalcli agenda "$start_date" "$end_date" $calendar_flag 2>&1)
 
-    if [ -z "$agenda" ] || echo "$agenda" | grep -q "No Events Found"; then
+    if [ -z "$agenda" ] || grep -q "No Events Found" <<<"$agenda"; then
         print_success "No upcoming events"
     else
         # Print the agenda with indentation
@@ -212,13 +212,13 @@ show_github_notifications() {
             # Convert API URL to web URL
             web_url=""
             if [ -n "$url" ]; then
-                if echo "$url" | grep -q "/pulls/"; then
+                if grep -q "/pulls/" <<<"$url"; then
                     pr_num=$(echo "$url" | grep -oE '/pulls/[0-9]+' | grep -oE '[0-9]+')
                     web_url="https://github.com/$current_repo/pull/$pr_num"
-                elif echo "$url" | grep -q "/issues/"; then
+                elif grep -q "/issues/" <<<"$url"; then
                     issue_num=$(echo "$url" | grep -oE '/issues/[0-9]+' | grep -oE '[0-9]+')
                     web_url="https://github.com/$current_repo/issues/$issue_num"
-                elif echo "$url" | grep -q "/commits/"; then
+                elif grep -q "/commits/" <<<"$url"; then
                     commit_sha=$(echo "$url" | grep -oE '/commits/[a-f0-9]+' | sed 's|/commits/||')
                     web_url="https://github.com/$current_repo/commit/$commit_sha"
                 fi

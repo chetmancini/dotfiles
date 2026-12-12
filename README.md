@@ -187,6 +187,14 @@ cd          # zoxide (smart directory jumping)
 fzfp        # fzf with bat preview
 ```
 
+## Local checks
+
+Run `make check` with Bash, zsh, shfmt, ShellCheck, StyLua, bats-core and Python
+3.11 or newer. The TOML check tries `python3` on PATH and then the global mise
+Python installation. To choose a specific interpreter, run
+`make check PYTHON=/path/to/python3`. Run `make install-smoke` to exercise
+the installer in a temporary home directory.
+
 ## Adding New Tools
 
 1. Daily CLI → `Brewfile`; experimental/GUI apps → `Brewfile.optional`

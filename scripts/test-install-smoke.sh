@@ -25,10 +25,10 @@ pass() {
 # --- unit: help / dispatch ---
 # Capture full output (avoid pipefail/SIGPIPE with grep -q on a long stream)
 help_out="$("$DOT" help 2>&1)" || fail "dot help failed"
-echo "$help_out" | grep -q 'install' || fail "dot help should list install"
+grep -q 'install' <<<"$help_out" || fail "dot help should list install"
 
 install_help_out="$("$DOT" install -h 2>&1)" || true
-echo "$install_help_out" | grep -Eqi 'Usage:.*install\.sh|Install dotfiles' ||
+grep -Eqi 'Usage:.*install\.sh|Install dotfiles' <<<"$install_help_out" ||
     fail "dot install -h should show install.sh help"
 pass "dot install help"
 

@@ -1,6 +1,6 @@
 SHFMT ?= shfmt
 SHELLCHECK ?= shellcheck
-PYTHON ?= python3
+PYTHON ?=
 BATS ?= bats
 BATS_FLAGS ?=
 TESTS_DIR := tests
@@ -48,7 +48,17 @@ shellcheck:
 	$(SHELLCHECK) $(SHELLCHECK_FLAGS) $(SHELLCHECK_FILES)
 
 toml-lint:
-	$(PYTHON) scripts/lint-toml.py $(TOML_FILES)
+	@set -- "$(PYTHON)"; \
+	if [ -z "$(PYTHON)" ]; then \
+		set -- python3 "$${MISE_DATA_DIR:-$${XDG_DATA_HOME:-$$HOME/.local/share}/mise}/installs/python/global/bin/python3"; \
+	fi; \
+	for python do \
+		if MISE_AUTO_INSTALL=false "$$python" -c 'import tomllib' 2>/dev/null; then \
+			exec "$$python" scripts/lint-toml.py $(TOML_FILES); \
+		fi; \
+	done; \
+	echo 'TOML lint requires Python 3.11+ with tomllib. Run make check PYTHON=/path/to/python3.' >&2; \
+	exit 1
 
 zsh-check:
 	zsh -n $(ZSH_FILES)

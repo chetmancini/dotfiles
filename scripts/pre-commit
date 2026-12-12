@@ -16,7 +16,7 @@ if [[ -z "$staged" ]]; then
 fi
 
 # Quick filter: if no staged file matches our lintable patterns, skip
-if ! echo "$staged" | grep -Eq '\.(sh|bash|zsh|toml|bats)$|^(Makefile|Brewfile|install\.sh|bin/|zsh/|scripts/|tests/)'; then
+if ! grep -Eq '\.(sh|bash|zsh|toml|bats)$|^(Makefile|Brewfile|install\.sh|bin/|zsh/|scripts/|tests/)' <<<"$staged"; then
     exit 0
 fi
 

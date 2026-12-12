@@ -319,7 +319,7 @@ check_macos_updates() {
             return 1
         fi
 
-        if echo "$updates" | grep -q "No new software available"; then
+        if grep -q "No new software available" <<<"$updates"; then
             echo "success:macOS is up to date"
         else
             # Count updates (lines starting with *)
