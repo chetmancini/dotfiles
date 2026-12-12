@@ -61,8 +61,26 @@ managed_symlinks_for_group() {
     done < <(all_managed_symlinks_for_group "$1")
 }
 
+# Executables required across all saved profiles. Only the installer needs
+# platform-specific mise package names or build prerequisites.
+minimal_mise_commands() {
+    printf '%s\n' gh delta
+}
+
+validate_install_profile_path() {
+    local config="$HOME/.config" dir="$HOME/.config/dotfiles"
+    # A redirected ~/.config is fine. The state directory and file belong to us.
+    if [[ ((-e "$config" || -L "$config") && ! -d "$config") ||
+        -L "$dir" || (-e "$dir" && ! -d "$dir") ||
+        -L "$dir/profile" || (-e "$dir/profile" && ! -f "$dir/profile") ]]; then
+        echo "Unsafe install profile path: $dir/profile" >&2
+        return 1
+    fi
+}
+
 load_install_profile() {
     local state="$HOME/.config/dotfiles/profile"
+    validate_install_profile_path || return 1
     if [ -f "$state" ]; then
         # read returns nonzero without a final newline; validate the value even
         # then, and report empty files through the same invalid-profile error.

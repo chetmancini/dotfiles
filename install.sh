@@ -352,11 +352,14 @@ install_mise_tools() {
     fi
     local install_args=(install)
     if [ "$DOTFILES_PROFILE" = minimal ]; then
-        if [ "$DOTFILES_PLATFORM" = macos ] && [ "$(uname -m)" = x86_64 ]; then
-            install_args+=(gh rust cargo:git-delta)
-        else
-            install_args+=(gh delta)
-        fi
+        local tool
+        while IFS= read -r tool; do
+            if [ "$tool" = delta ] && [ "$DOTFILES_PLATFORM" = macos ] && [ "$(uname -m)" = x86_64 ]; then
+                install_args+=(rust cargo:git-delta)
+            else
+                install_args+=("$tool")
+            fi
+        done < <(minimal_mise_commands)
     fi
     if [ "$PLAN_MODE" = true ]; then
         print_plan "Would install mise with its official installer if missing"
@@ -743,6 +746,17 @@ print_summary() {
     fi
 }
 
+save_install_profile() {
+    local dir="$HOME/.config/dotfiles" tmp
+    validate_install_profile_path
+    mkdir -p "$dir"
+    tmp=$(mktemp "$dir/.profile.XXXXXX")
+    if ! printf '%s\n' "$DOTFILES_PROFILE" >"$tmp" || ! mv -f "$tmp" "$dir/profile"; then
+        rm -f "$tmp"
+        return 1
+    fi
+}
+
 #==============================================================================
 # Main Script
 #==============================================================================
@@ -756,6 +770,8 @@ parse_args "$@"
 # An explicit profile takes precedence, including when repairing invalid state.
 if [ -z "$DOTFILES_PROFILE" ]; then
     load_install_profile
+else
+    validate_install_profile_path
 fi
 case "$(uname -s)" in
     Darwin)
@@ -818,7 +834,6 @@ fi
 if [ "$PLAN_MODE" = true ]; then
     print_plan "Would save profile $DOTFILES_PROFILE to $HOME/.config/dotfiles/profile"
 else
-    mkdir -p "$HOME/.config/dotfiles"
-    printf '%s\n' "$DOTFILES_PROFILE" >"$HOME/.config/dotfiles/profile"
+    save_install_profile
 fi
 print_summary

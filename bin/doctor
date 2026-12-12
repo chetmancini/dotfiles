@@ -49,33 +49,18 @@ check_symlink() {
     local label="$1"
     local target="$2"
     local expected="$3"
-    local resolved_target resolved_expected raw
-
     if [ ! -L "$target" ]; then
         record_failure "$label is not a symlink: $target"
-        return
-    fi
-
-    if [ ! -e "$expected" ]; then
+    elif [ ! -e "$expected" ]; then
         record_failure "$label managed source is missing: $expected"
-        return
+    elif [ ! -e "$target" ]; then
+        record_failure "$label is dangling: $target -> $(readlink "$target")"
+    elif [ "$target" -ef "$expected" ]; then
+        # Compare the underlying files even for relative or chained links.
+        print_success "$label -> $expected"
+    else
+        record_failure "$label points to $(readlink "$target") instead of $expected"
     fi
-
-    raw="$(readlink "$target")"
-    resolved_target="$(resolve_path "$target")"
-    resolved_expected="$(resolve_path "$expected")"
-
-    if [ -z "$resolved_target" ] || [ -z "$resolved_expected" ]; then
-        record_failure "$label could not resolve path (link=$raw expected=$expected)"
-        return
-    fi
-
-    if [ "$resolved_target" != "$resolved_expected" ]; then
-        record_failure "$label resolves to $resolved_target instead of $resolved_expected (link=$raw)"
-        return
-    fi
-
-    print_success "$label -> $resolved_expected"
 }
 
 check_path_exists() {
@@ -370,6 +355,15 @@ run_tool_checks() {
     check_command git
     check_command zsh
     check_command tmux
+    check_command mise
+    # Older installs have no saved profile and retain their original checks.
+    if [ -n "${DOTFILES_PROFILE:-}" ]; then
+        check_command python3
+        local tool
+        while IFS= read -r tool; do
+            check_command "$tool"
+        done < <(minimal_mise_commands)
+    fi
     [ "${DOTFILES_PROFILE:-desktop}" != minimal ] || return 0
     check_command nvim
     check_command eza
@@ -379,7 +373,6 @@ run_tool_checks() {
     check_command fzf
     check_command yazi
     check_command zoxide
-    check_command mise
     check_command atuin
     check_command direnv
     echo ""

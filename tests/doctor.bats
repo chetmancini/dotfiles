@@ -32,7 +32,36 @@ setup() {
     rm -rf "$tmp_home"
 }
 
-@test "doctor --strict fails when tools missing (isolated PATH)" {
+@test "doctor accepts chained relative links without starting Python per link" {
+    export HOME="$BATS_TEST_TMPDIR"
+    "$DOTFILES_DIR/install.sh" --profile desktop --yes --skip-packages --skip-tpm --skip-api-keys --skip-hooks --no-clear >/dev/null
+    ln -s "$DOTFILES_DIR" "$HOME/repo"
+    ln -sf repo/.zshrc "$HOME/.zshrc"
+    mkdir "$HOME/bin"
+    cat >"$HOME/bin/python3" <<'EOF'
+#!/bin/sh
+echo "$*" >>"$HOME/python.calls"
+exec /usr/bin/python3 "$@"
+EOF
+    chmod +x "$HOME/bin/python3"
+    run env PATH="$HOME/bin:/usr/bin:/bin" "$DOTFILES_DIR/bin/doctor" --skip-tools
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Zsh config -> $DOTFILES_DIR/.zshrc"* ]]
+    # Only the MCP example JSON check needs Python.
+    [ "$(wc -l <"$HOME/python.calls")" -eq 1 ]
+    grep -q 'json.tool' "$HOME/python.calls"
+
+    ln -sf missing "$HOME/.zshrc"
+    ln -sf repo/.gitignore "$HOME/.gitconfig"
+    rm "$HOME/.tmux.conf"
+    run "$DOTFILES_DIR/bin/doctor" --skip-tools
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Zsh config is dangling:"* ]]
+    [[ "$output" == *"Git config points to repo/.gitignore instead of"* ]]
+    [[ "$output" == *"tmux config is not a symlink"* ]]
+}
+
+@test "doctor --strict --skip-tools ignores missing commands (isolated PATH)" {
     # With a minimal PATH, at least one tool check should fail under --strict
     tmp_home="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-doctor-strict.XXXXXX")"
     HOME="$tmp_home" "$DOTFILES_DIR/install.sh" --yes --skip-tpm --skip-brew --skip-api-keys --skip-hooks --no-clear >/dev/null 2>&1
@@ -40,6 +69,48 @@ setup() {
     # --skip-tools should still pass even with isolated PATH
     [ "$status" -eq 0 ]
     rm -rf "$tmp_home"
+}
+
+@test "doctor checks minimal tools cumulatively and respects strict, skipped and legacy modes" {
+    export HOME="$BATS_TEST_TMPDIR"
+    local bin="$HOME/bin" tool
+    mkdir "$bin"
+    # Allow only the commands used by the checks themselves, regardless of
+    # which optional tools the CI runner has preinstalled.
+    for tool in bash dirname cat grep uname zsh git; do
+        ln -s "$(command -v "$tool")" "$bin/$tool"
+    done
+    printf '#!/bin/sh\nexit 0\n' >"$bin/tmux"
+    chmod +x "$bin/tmux"
+    "$DOTFILES_DIR/install.sh" --profile minimal --yes --skip-packages --skip-tpm --skip-api-keys --skip-hooks --no-clear >/dev/null
+
+    run env PATH="$bin" "$DOTFILES_DIR/bin/doctor"
+    [ "$status" -eq 0 ]
+    for tool in python3 mise gh delta; do
+        [[ "$output" == *"warning: Missing command: $tool"* ]]
+    done
+    [[ "$output" != *"Missing command: nvim"* ]]
+    run env PATH="$bin" "$DOTFILES_DIR/bin/doctor" --strict
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Failures: 4"* ]]
+    run env PATH="$bin" "$DOTFILES_DIR/bin/doctor" --strict --skip-tools
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"Missing command:"* ]]
+
+    "$DOTFILES_DIR/install.sh" --profile desktop --yes --skip-packages --skip-tpm --skip-api-keys --skip-hooks --no-clear >/dev/null
+    run env PATH="$bin" "$DOTFILES_DIR/bin/doctor" --strict
+    [ "$status" -eq 1 ]
+    for tool in python3 mise gh delta nvim; do
+        [[ "$output" == *"Missing command: $tool"* ]]
+    done
+
+    rm "$HOME/.config/dotfiles/profile"
+    run env PATH="$bin" "$DOTFILES_DIR/bin/doctor"
+    for tool in python3 gh delta; do
+        [[ "$output" != *"Missing command: $tool"* ]]
+    done
+    [[ "$output" == *"Missing command: mise"* ]]
+    [[ "$output" == *"Missing command: nvim"* ]]
 }
 
 stub_pnpm_global_root() {

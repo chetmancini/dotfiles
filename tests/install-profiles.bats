@@ -182,7 +182,7 @@ BREW
 
 @test "minimal installs gh and delta through mise on macOS and Linux" {
     stub_mise
-    for tool in brew pacman sudo; do
+    for tool in brew pacman sudo gh delta tmux; do
         printf '#!/bin/sh\nexit 0\n' >"$TEST_ROOT/bin/$tool"
         chmod +x "$TEST_ROOT/bin/$tool"
     done
@@ -197,6 +197,12 @@ BREW
         else
             [ "$(cat "$MISE_PACKAGE_LOG")" = 'install gh delta' ]
         fi
+        run "$DOTFILES_DIR/bin/doctor" --strict
+        [ "$status" -eq 0 ]
+        [[ "$output" == *"Command available: gh"* ]]
+        [[ "$output" == *"Command available: delta"* ]]
+        [[ "$output" != *"cargo:git-delta"* ]]
+        [[ "$output" != *"Command available: rust"* ]]
         rm "$MISE_PACKAGE_LOG"
     done
 }
@@ -272,4 +278,50 @@ BREW
     install_profile --profile minimal
     [ "$(cat "$HOME/.config/dotfiles/profile")" = minimal ]
     [ -L "$HOME/.zshrc" ]
+}
+
+@test "installer rejects linked or nonregular profile state before touching HOME" {
+    platform Linux
+    printf 'minimal\n' >"$TEST_ROOT/sentinel"
+    for kind in link dangling directory fifo linked-parent; do
+        export HOME="$TEST_ROOT/$kind"
+        local dir="$HOME/.config/dotfiles"
+        mkdir -p "$dir"
+        ln -s old-target "$HOME/.zshrc"
+        case "$kind" in
+            link) ln -s "$TEST_ROOT/sentinel" "$dir/profile" ;;
+            dangling) ln -s "$TEST_ROOT/missing" "$dir/profile" ;;
+            directory) mkdir "$dir/profile" ;;
+            fifo) mkfifo "$dir/profile" ;;
+            linked-parent)
+                mv "$dir" "$TEST_ROOT/state"
+                ln -s "$TEST_ROOT/state" "$dir"
+                ;;
+        esac
+        for mode in saved explicit preview; do
+            set -- --yes --skip-packages --skip-tpm --skip-api-keys --skip-hooks --no-clear
+            if [ "$mode" != saved ]; then set -- "$@" --profile development; fi
+            if [ "$mode" = preview ]; then set -- "$@" --plan; fi
+            run "$DOTFILES_DIR/install.sh" "$@"
+            [ "$status" -ne 0 ]
+            [[ "$output" == *"Unsafe install profile path"* ]]
+            [ "$(readlink "$HOME/.zshrc")" = old-target ]
+            [ ! -e "$HOME/.dotfiles-backup" ]
+            [ ! -L "$HOME/.config/mise" ]
+            [ "$(cat "$TEST_ROOT/sentinel")" = minimal ]
+            [ ! -e "$TEST_ROOT/missing" ]
+        done
+    done
+}
+
+@test "profile repair replaces the state file atomically under a redirected config root" {
+    platform Linux
+    mkdir -p "$TEST_ROOT/config/dotfiles"
+    ln -s "$TEST_ROOT/config" "$HOME/.config"
+    printf 'invalid\n' >"$TEST_ROOT/sentinel"
+    ln "$TEST_ROOT/sentinel" "$HOME/.config/dotfiles/profile"
+    install_profile --profile minimal
+    [ "$(cat "$TEST_ROOT/sentinel")" = invalid ]
+    [ "$(cat "$HOME/.config/dotfiles/profile")" = minimal ]
+    [ "$(ls -A "$HOME/.config/dotfiles")" = profile ]
 }
