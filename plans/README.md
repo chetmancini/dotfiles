@@ -11,6 +11,7 @@ when done.
 **Wave 1 planned against**: `a52b4b5`
 **Wave 2 planned against**: `5d08aa5`
 **Wave 3 planned against**: `2d61df6`
+**Wave 4 planned against**: `b49cf87` on 2026-12-11
 
 ## Execution order & status
 
@@ -32,6 +33,22 @@ when done.
 | 014 | Unified structured `dot status` | P1 | M | — | DONE (`bin/status`; plan body removed in `7ac7317`) |
 | 015 | Transactional install + `dot restore` | P1 | M | — | CANCELLED (`311a271`; implementation is not on master) |
 | 016 | Guarded fast-forward `dot upgrade` | P1 | M | 014, 015 | BLOCKED (015 cancelled; do not execute until restore is rewritten or revived) |
+| 017 | Restore local verification | P1 | M | — | DONE |
+| 018 | Enforce per-file syntax checks | P1 | S | 017 | DONE |
+| 019 | Protect validator headers | P1 | S | 017 | DONE |
+| 020 | Preserve staged work during updates | P1 | M | 017 | DONE |
+| 021 | Protect profile writes | P1 | S | 017 | DONE |
+| 022 | Preserve a usable secrets cache | P1 | S | 017 | DONE |
+| 023 | Report incomplete Homebrew results | P2 | S | 017 | DONE |
+| 024 | Keep deep status machine readable | P2 | S | 017 | DONE |
+| 025 | Keep optional packages out of core | P2 | M | 017 | DONE |
+| 026 | Report linked worktrees | P2 | S | 017 | DONE |
+| 027 | Reduce doctor startup costs | P2 | S | 017 | DONE |
+| 028 | Test production Brewfile parsing | P2 | S | 017 | DONE |
+| 029 | Align mise policy documentation | P3 | S | 017 | DONE |
+| 030 | Select the editor after PATH setup | P3 | S | 017 | DONE |
+| 031 | Explain actionable status results | P2 | M | 017 | DONE |
+| 032 | Check tools selected by profile | P2 | M | 017 | DONE |
 
 Status values: `TODO` | `IN PROGRESS` | `DONE` | `BLOCKED` (reason) | `CANCELLED` (reason) | `REJECTED` (reason)
 
@@ -46,6 +63,10 @@ Status values: `TODO` | `IN PROGRESS` | `DONE` | `BLOCKED` (reason) | `CANCELLED
 - **014** landed as `bin/status` (schema `dotfiles.status/v1`). The plan body was removed in `7ac7317`.
 - **015** was cancelled in `311a271`. That implementation is not an ancestor of master; it remains only on `origin/cm/transactional-restore-simplified`. There is no `bin/restore`.
 - **016** stays in this directory and is blocked until the restore dependency is rewritten or explicitly revived. Do not execute it as written.
+- **017** establishes the local verification baseline for **018–032**.
+  The installer and doctor share a minimal command list. Review 021, 027 and
+  032 together. Review 024 and 031 together for the status JSON contract.
+  These changes do not depend on restore or upgrade.
 
 ## Layout
 
@@ -53,8 +74,25 @@ Status values: `TODO` | `IN PROGRESS` | `DONE` | `BLOCKED` (reason) | `CANCELLED
 plans/
   README.md                      # this index
   016-guarded-dot-upgrade.md     # blocked; restore dependency is not on master
-  done/                          # completed plan bodies (001–013)
+  done/                          # completed plan bodies (001–013 and 017–032)
 ```
+
+## Wave 4 review
+
+All 16 changes passed local review on `advisor/dotfiles-improvements`.
+The integrated `make check` passed all 133 Bats cases and the formatting,
+syntax and lint checks. `make install-smoke` also passed. The tests used
+temporary homes, local Git repositories and simulated package managers
+and credential providers. The 1Password change applies to the tracked
+template. Existing private copies remain under the user's control.
+
+| Plans | Implementation |
+|-------|----------------|
+| 017 | `ab91bf6` |
+| 018, 024, 026, 031 and doctor documentation | `e8b59b1` |
+| 019, 022, 029, 030 | `f45bed0` |
+| 020, 023, 025, 028 | `93d515a` |
+| 021, 027, 032 | `0fd39e6` |
 
 ## Wave 3 bookkeeping
 
@@ -69,6 +107,11 @@ plans/
 3. **Agents**: 007 (completed by `6b70b94`)
 
 ## Findings considered and rejected
+
+- **Unconditionally persist zsh history on minimal installs** would change
+  privacy defaults. Leave history storage to the host or Atuin.
+- **Replace the prompt cache** has no measured benefit in the audit.
+  Keep the existing five-second Git cache.
 
 - **Replace custom λ prompt with starship/oh-my-posh by default**: deferred.
 - **Delete vim/iTerm without operator confirmation**: still deferred; 011 only drops unused OMZ CI/local clone.
