@@ -5,7 +5,7 @@ set -euo pipefail
 # status: Unified machine and dotfiles health status aggregator
 #
 # Usage:
-#   status [--deep] [--json]
+#   status [--deep] [--json] [--explain]
 #   status -h | --help
 
 SCRIPT_PATH="${BASH_SOURCE[0]}"
@@ -32,6 +32,7 @@ Aggregated machine and dotfiles health status.
 Options:
   --deep          Run comprehensive checks (tools readiness, Homebrew drift)
   --json          Emit machine-readable JSON (dotfiles.status/v1)
+  --explain       Show brief diagnostics for warnings and errors (stderr with --json)
   -h, --help      Show this help message
 
 Exit codes:
@@ -44,6 +45,7 @@ EOF
 
 DEEP=false
 JSON_MODE=false
+EXPLAIN=false
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -57,6 +59,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --json)
             JSON_MODE=true
+            shift
+            ;;
+        --explain)
+            EXPLAIN=true
             shift
             ;;
         *)
@@ -75,6 +81,31 @@ trap cleanup EXIT
 
 COMPONENTS=()
 PY_ARGS=()
+
+explain_component() {
+    local id="$1" log
+    case "$id" in
+        doctor) log=doctor ;;
+        repositories) log=repo ;;
+        homebrew) log=brew ;;
+    esac
+
+    # Prioritize stderr. Omit banners and healthy checks so failures stay visible.
+    # The profile preflight can fail before a Homebrew stdout log exists.
+    set -- "$TMP_DIR/$log.err"
+    [[ ! -f "$TMP_DIR/$log.out" ]] || set -- "$@" "$TMP_DIR/$log.out"
+    awk -v id="$id" '
+        {
+            gsub(/\033\[[0-9;]*m/, "")
+            gsub(/[[:cntrl:]]/, " ")
+            sub(/^ +/, "")
+        }
+        !NF || /^(✓|▶|━|Dotfiles Doctor|Repo Report|Brewfile Sync|Total:|Dotfiles directory:|Home directory:|Checking for |Note: |Run )/ { next }
+        !count { print "\n" id " details:" }
+        ++count > 8 { print "  ... (more diagnostics omitted)"; exit }
+        { print "  " (length > 240 ? substr($0, 1, 237) "..." : $0) }
+    ' "$@"
+}
 
 add_component() {
     local id="$1"
@@ -128,8 +159,9 @@ fi
 
 # 3. homebrew component (deep mode only)
 if [[ "$DEEP" == true ]]; then
-    load_install_profile
-    if [ "${DOTFILES_PLATFORM:-}" = linux ]; then
+    if ! load_install_profile 2>"$TMP_DIR/brew.err"; then
+        add_component "homebrew" "error" 2 "Cannot check Homebrew with an invalid install profile" "Check ~/.config/dotfiles/profile and rerun dot install --profile with the intended profile"
+    elif [ "${DOTFILES_PLATFORM:-}" = linux ]; then
         add_component "homebrew" "skipped" 0 "Native Linux packages are managed outside Homebrew" ""
     elif ! command -v brew >/dev/null 2>&1; then
         add_component "homebrew" "skipped" 0 "Homebrew is not installed or not on PATH" "dot brew-sync"
@@ -246,6 +278,18 @@ else
             done
             ;;
     esac
+fi
+
+if [[ "$EXPLAIN" == true ]]; then
+    for item in "${COMPONENTS[@]}"; do
+        IFS='|' read -r id status _ <<<"$item"
+        [[ "$status" == "warning" || "$status" == "error" ]] || continue
+        if [[ "$JSON_MODE" == true ]]; then
+            explain_component "$id" >&2
+        else
+            explain_component "$id"
+        fi
+    done
 fi
 
 exit "$final_exit"

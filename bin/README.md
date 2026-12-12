@@ -70,6 +70,7 @@ Unified machine and dotfiles health status aggregator. Fast, read-only, and loca
 ```bash
 status
 status --deep
+status --deep --explain
 status --json
 ```
 
@@ -78,6 +79,11 @@ status --json
 - Deep mode (`--deep`): strict tool readiness and Homebrew drift checks
 - JSON output (`--json`): emits structured `dotfiles.status/v1` data
 - Exit codes: `0` (healthy), `1` (warning/drift), `2` (hard failure), `64` (usage error)
+
+`--explain` shows up to eight lines of local diagnostics per warning or error,
+with each line limited to 240 characters. It reuses the checks already run.
+With `--json`, the details go to stderr so stdout keeps the same JSON schema.
+Diagnostics may contain local paths and repository names.
 
 ---
 
@@ -96,7 +102,13 @@ doctor --strict
 - Verifies expected symlinks and config directories
 - Confirms zsh modules, theme file, and TPM presence
 - Runs lightweight repo health checks
-- Optionally checks key commands are installed
+- Checks command availability unless you pass `--skip-tools`. Missing commands
+  produce warnings by default and failures with `--strict`.
+
+Every saved profile checks for Git, zsh, tmux, Python 3 (`python3`), mise,
+`gh` and `delta`. On Intel Macs, the executable is still `delta` when mise
+builds it through Cargo. Development and desktop profiles add Neovim and
+developer CLI checks. Installs without a saved profile retain the legacy checks.
 
 ---
 

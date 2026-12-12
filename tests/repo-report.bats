@@ -87,3 +87,28 @@ create_dirty_repo() {
     [ "$status" -eq 1 ]
     [[ "$output" == *"No directories to scan"* ]]
 }
+
+@test "repo-report scans linked worktrees directly and as children without counting other active branches as stale" {
+    create_clean_repo source
+    local root="$TEST_REPOS_DIR/worktrees"
+    local linked="$root/linked project"
+    mkdir -p "$root/invalid"
+    echo "gitdir: missing" >"$root/invalid/.git"
+    git -C "$TEST_REPOS_DIR/source" branch -m topic
+    git -C "$TEST_REPOS_DIR/source" worktree add -q -b linked "$linked"
+    [ -f "$linked/.git" ]
+
+    for scan in "$root" "$linked"; do
+        run "$DOTFILES_DIR/bin/repo-report" --check "$scan"
+        [ "$status" -eq 0 ]
+        [[ "$output" == *"linked project"* ]]
+        [[ "$output" == *"Total: 1"* && "$output" == *"Clean: 1"* ]]
+    done
+
+    echo edit >>"$linked/file.txt"
+    for scan in "$root" "$linked"; do
+        run "$DOTFILES_DIR/bin/repo-report" --check --dirty --quiet "$scan"
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"linked project"* && "$output" == *"Dirty: 1"* ]]
+    done
+}

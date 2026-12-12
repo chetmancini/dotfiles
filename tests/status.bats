@@ -305,3 +305,95 @@ for comp in data["components"]:
     assert "remediation" in comp
 ' "$output"
 }
+
+@test "status --deep reports invalid profiles through the normal error response without checking brew" {
+    create_fake_doctor 1
+    mkdir -p "$HOME/.config/dotfiles"
+    printf '#!/bin/sh\ntouch "$HOME/brew-called"\n' >"$FAKE_BIN/brew"
+    chmod +x "$FAKE_BIN/brew"
+    export STATUS_BREW_SYNC_BIN="$FAKE_BIN/brew"
+    export PATH="$FAKE_BIN:$PATH"
+
+    for profile in invalid ''; do
+        printf '%s' "$profile" >"$HOME/.config/dotfiles/profile"
+        run "$DOTFILES_DIR/bin/status" --deep --json
+        [ "$status" -eq 2 ]
+        python3 -c '
+import json, sys
+data = json.loads(sys.argv[1])
+assert data["schema"] == "dotfiles.status/v1"
+assert data["overall_status"] == "error"
+assert [c["id"] for c in data["components"]] == ["doctor", "repositories", "homebrew"]
+brew = data["components"][2]
+assert brew["status"] == "error" and brew["exit_code"] == 2
+assert "invalid install profile" in brew["summary"]
+assert "dotfiles/profile" in brew["remediation"]
+' "$output"
+
+        run "$DOTFILES_DIR/bin/status" --deep
+        [ "$status" -eq 2 ]
+        [[ "$output" == *"invalid install profile"* ]]
+        [[ "$output" == *"Overall status: error"* ]]
+        [ ! -e "$HOME/brew-called" ]
+    done
+}
+
+@test "status --explain keeps healthy checks quiet and shows bounded warning details without additional probes" {
+    create_fake_doctor 0
+    create_fake_repo_report 1
+    mkdir -p "$HOME/code"
+    cat >"$STATUS_DOCTOR_BIN" <<'SH'
+#!/bin/sh
+echo "$*" >>"$HOME/probes"
+echo "healthy diagnostic"
+SH
+    cat >"$STATUS_REPO_REPORT_BIN" <<'SH'
+#!/bin/sh
+echo "$*" >>"$HOME/probes"
+printf '\033[31m✗ demo: dirty\033[0m\n'
+printf '%0300d\n' 1
+for n in 3 4 5 6 7 8 9; do echo "detail $n"; done
+exit 1
+SH
+    run "$DOTFILES_DIR/bin/status" --explain
+    [ "$status" -eq 1 ]
+    [ "$(cat "$HOME/probes")" = $'--skip-tools\n--check --dirty --quiet' ]
+    [[ "$output" != *"healthy diagnostic"* ]]
+    [[ "$output" == *"repositories details:"* ]]
+    [[ "$output" == *"✗ demo: dirty"$'\n'* ]]
+    [[ "$output" == *"detail 8"* && "$output" != *"detail 9"* ]]
+    [[ "$output" == *"more diagnostics omitted"* ]]
+    [[ "$output" != *"$(printf '%0300d' 1)"* ]]
+}
+
+@test "status --json --explain writes error details to stderr and preserves the normal JSON response" {
+    create_fake_doctor 1
+    cat >"$STATUS_DOCTOR_BIN" <<'SH'
+#!/bin/sh
+echo 'unavailable command' >&2
+echo '✓ healthy tool'
+echo '✗ missing tool'
+exit 1
+SH
+    run "$DOTFILES_DIR/bin/status" --json
+    [ "$status" -eq 2 ]
+    local original="$output"
+    python3 -c 'import json, sys; json.loads(sys.argv[1])' "$original"
+
+    run bash -c '"$0" --json --explain 2>"$HOME/details"' "$DOTFILES_DIR/bin/status"
+    [ "$status" -eq 2 ]
+    [ "$output" = "$original" ]
+    local details
+    details="$(cat "$HOME/details")"
+    [[ "$details" == *"doctor details:"*"unavailable command"*"missing tool"* ]]
+    [[ "$details" != *"healthy tool"* ]]
+}
+
+@test "status --deep --explain includes a failed profile check even without brew output" {
+    create_fake_doctor 1
+    mkdir -p "$HOME/.config/dotfiles"
+    echo invalid >"$HOME/.config/dotfiles/profile"
+    run "$DOTFILES_DIR/bin/status" --deep --explain
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"homebrew details:"*"Invalid install profile in"* ]]
+}

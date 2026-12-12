@@ -87,6 +87,11 @@ total_repos=0
 dirty_repos=0
 clean_repos=0
 
+is_repo() {
+    # Linked worktrees use a gitfile. Validate it without discovering a parent repo.
+    [[ -d "$1/.git" ]] || { [[ -f "$1/.git" ]] && git -C "$1" rev-parse --resolve-git-dir .git >/dev/null 2>&1; }
+}
+
 check_repo() {
     local repo_path="$1"
     local repo_name
@@ -132,7 +137,8 @@ check_repo() {
 
     # Check for stale branches (merged but not deleted)
     local stale_count
-    stale_count=$(git -C "$repo_path" branch --merged 2>/dev/null | grep -cv "^\*\|main\|master\|develop" 2>/dev/null || echo "0")
+    # Git marks the current branch with * and other checked-out branches with +.
+    stale_count=$(git -C "$repo_path" branch --merged 2>/dev/null | grep -Ecv '^[*+] |main|master|develop' || true)
     [[ "$stale_count" -gt 0 ]] && issues+=("${stale_count} stale branches")
 
     # Check for stashed changes
@@ -186,13 +192,13 @@ for dir in "${DIRS[@]}"; do
     # Find git repos (1 level deep)
     found_any=false
     for repo in "$dir"/*/; do
-        [[ -d "$repo/.git" ]] || continue
+        is_repo "$repo" || continue
         found_any=true
         check_repo "$repo"
     done
 
     # Also check if dir itself is a repo
-    if [[ -d "$dir/.git" ]]; then
+    if is_repo "$dir"; then
         found_any=true
         check_repo "$dir"
     fi
