@@ -77,6 +77,21 @@ installs without a profile retain the historical full doctor checks.
 or desktop. `brew-sync` checks the selected Mac profile, refuses manifest rewrites
 from partial profiles, and does not check Homebrew drift for native Linux installs.
 
+### Machine-local configuration
+
+For extra Zsh commands, copy `zsh/local.zsh.example` to the ignored `zsh/local.zsh`.
+For tools that **write through symlinks**, put the files they edit under
+`~/.config/dotfiles/local/` before running `./install.sh`. The installer and
+`doctor` prefer each local file independently when its profile and platform allow it.
+Machines without these files keep the shared defaults.
+
+- In `.zshrc`, `.bashrc`, or `.bash_profile`, source the corresponding shared file
+  (for example, `. "$HOME/dotfiles/.zshrc"`) to keep receiving updates.
+- In `.gitconfig`, include the shared config with an `[include]` section and
+  `path = ~/dotfiles/.gitconfig` before local settings.
+- For uv, copy `uv/uv.toml` into `~/.config/dotfiles/local/uv/uv.toml`. This
+  replaces the whole uv config directory. Merge future shared changes manually.
+
 ## What's Included
 
 | Tool | Config | Description |

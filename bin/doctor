@@ -219,11 +219,11 @@ run_installed_state_checks() {
     echo ""
 
     while IFS='|' read -r source_rel target_rel _install_name doctor_label _description; do
-        check_symlink "$doctor_label" "$HOME/$target_rel" "$DOTFILES_DIR/$source_rel"
+        check_symlink "$doctor_label" "$HOME/$target_rel" "$(managed_symlink_source "$source_rel")"
     done < <(managed_symlinks_for_group config)
 
     while IFS='|' read -r source_rel target_rel _install_name doctor_label _description; do
-        check_symlink "$doctor_label" "$HOME/$target_rel" "$DOTFILES_DIR/$source_rel"
+        check_symlink "$doctor_label" "$HOME/$target_rel" "$(managed_symlink_source "$source_rel")"
     done < <(managed_symlinks_for_group home)
     echo ""
 }

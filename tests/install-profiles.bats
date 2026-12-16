@@ -71,6 +71,35 @@ install_profile() {
     done
 }
 
+@test "machine-local config absorbs writes across reinstalls without changing another HOME" {
+    platform Darwin
+    local overrides="$HOME/.config/dotfiles/local" file
+    mkdir -p "$overrides/uv"
+    for file in .bash_profile .bashrc .zshrc .gitconfig; do
+        printf '# local\n' >"$overrides/$file"
+    done
+    cp "$DOTFILES_DIR/uv/uv.toml" "$overrides/uv/"
+    install_profile --profile development
+    for file in .bash_profile .bashrc .zshrc .gitconfig; do
+        [ "$HOME/$file" -ef "$overrides/$file" ]
+    done
+    [ "$HOME/.config/uv" -ef "$overrides/uv" ]
+    [ "$HOME/.gitignore" -ef "$DOTFILES_DIR/.gitignore" ]
+    printf '# managed setting\n' >>"$HOME/.zshrc"
+    install_profile --profile development
+    grep -q 'managed setting' "$overrides/.zshrc"
+    run "$DOTFILES_DIR/bin/doctor" --skip-tools
+    [ "$status" -eq 0 ]
+
+    export HOME="$TEST_ROOT/personal"
+    mkdir -p "$HOME"
+    install_profile --profile development
+    for file in .bash_profile .bashrc .zshrc .gitconfig; do
+        [ "$HOME/$file" -ef "$DOTFILES_DIR/$file" ]
+    done
+    [ "$HOME/.config/uv" -ef "$DOTFILES_DIR/uv" ]
+}
+
 @test "npm config migration detaches old links and preserves local settings on reinstall" {
     platform Darwin
     ln -s "$DOTFILES_DIR/npm/npmrc" "$HOME/.npmrc"

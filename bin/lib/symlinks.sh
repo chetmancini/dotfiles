@@ -61,6 +61,21 @@ managed_symlinks_for_group() {
     done < <(all_managed_symlinks_for_group "$1")
 }
 
+# Tools that edit user config follow symlinks. Let individual machines put a
+# writable wrapper (or a complete uv config) between those tools and the repo.
+managed_symlink_source() {
+    local source_path="$DOTFILES_DIR/$1" override="$HOME/.config/dotfiles/local/$1"
+    case "$1" in
+        .zshrc | .bashrc | .bash_profile | .gitconfig)
+            [ -f "$override" ] && source_path="$override"
+            ;;
+        uv)
+            [ -f "$override/uv.toml" ] && source_path="$override"
+            ;;
+    esac
+    printf '%s\n' "$source_path"
+}
+
 # Executables required across all saved profiles. Only the installer needs
 # platform-specific mise package names or build prerequisites.
 minimal_mise_commands() {

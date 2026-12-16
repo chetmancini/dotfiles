@@ -476,7 +476,7 @@ install_config_symlinks() {
 
     while IFS='|' read -r source_rel target_rel install_name _doctor_label description; do
         create_symlink \
-            "$DOTFILES_DIR/$source_rel" \
+            "$(managed_symlink_source "$source_rel")" \
             "$HOME/$target_rel" \
             "$install_name" \
             "$description"
@@ -492,7 +492,7 @@ install_home_symlinks() {
 
     while IFS='|' read -r source_rel target_rel install_name _doctor_label description; do
         create_symlink \
-            "$DOTFILES_DIR/$source_rel" \
+            "$(managed_symlink_source "$source_rel")" \
             "$HOME/$target_rel" \
             "$install_name" \
             "$description"
